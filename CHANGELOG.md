@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026/12/28 — repository: LF line endings on every checkout (CR-02)
+
+`.gitattributes` covered `*.sh` and the schemas. `deploy/pacenotes-update`
+has no extension, so a Windows checkout gave it CRLF, and a copy taken from
+there stopped on the host at `set: pipefail: invalid option name`. The
+Quadlet and its env file were affected too, and Podman keeps a trailing
+carriage return as part of an environment value.
+
+Every text file is now LF in every checkout, and binaries are marked. The
+schemas keep their `-text` rule, and their hashes are unchanged. An
+existing Windows checkout keeps its old endings until its files are written
+again: with nothing uncommitted, `git rm -r -q --cached . && git reset
+--hard` does that.
+
 ## 2026/12/28 — deploy: a release that does not start is rolled back (CR-01)
 
 `pacenotes-update` ran `systemctl restart` on its own line under `set -e`,
