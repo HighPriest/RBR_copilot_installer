@@ -112,3 +112,7 @@ work is verified is in the root `requirements.md`.
 - **A schema change needs an installer release first.** Ship an installer
   that accepts both the old and the new hash, then switch the server's
   file. Switching the server first blocks every installer in the wild.
+- The container runs with a read-only root filesystem, no capabilities and
+  no new privileges, and writes only to `/data`. A change that needs more
+  adds it to `pacenotes.container` with its reason; `deploy/test-container.sh`
+  runs the image with exactly the Quadlet's options.

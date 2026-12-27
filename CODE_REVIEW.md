@@ -34,7 +34,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-01 | High | `pacenotes-update` does not roll back when the new container fails to start | Reproduced | Fixed; to confirm on a host |
 | CR-02 | Medium | `pacenotes-update` has CRLF endings in a Windows checkout and fails if copied from there | Reproduced | Fixed |
 | CR-03 | Medium | Nothing backs up `auth.db` or the packages | Read, open as S9 in `TASKS.md` | Fixed here; schedule is in the VPS repository |
-| CR-04 | Medium | The server container has no hardening | Read | Open |
+| CR-04 | Medium | The server container has no hardening | Read | Fixed; CI to confirm, then copy to the host |
 | CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Open |
 | CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Open |
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
@@ -217,3 +217,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-02 | LF for every text file; `git ls-files --eol` shows no CRLF, and the schema hash is unchanged |
 | 2026-12-28 | CR-03 | `token backup` and a tested restore. The nightly run is set up from the VPS repository |
 | 2026-12-28 | CR-07 | Contradictions fixed, three more found on the way. Finished history removed at the maintainer’s choice; both files name the tag that holds it |
+| 2026-12-28 | CR-04 | Hardened. `deploy/test-container.sh` runs the image with the Quadlet’s options in CI; not run yet, as there is no Podman on the development machine |

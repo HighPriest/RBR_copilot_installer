@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026/12/28 — deploy: the container can write only its data (CR-04)
+
+The server ran as root inside its container with a writable filesystem and
+Podman's default capabilities. The Quadlet now sets `ReadOnly=`,
+`NoNewPrivileges=` and `DropCapability=all`.
+
+There is still no `USER` in the image. Root inside a rootless container is
+the unprivileged host user, and any other user would no longer own the
+files in `/data`.
+
+A new CI job builds the image and runs it with the options read from the
+Quadlet: publishing, a protected download, a conflict report, `token mint`,
+`token backup`, and a clean stop. It is also the first CI check that builds
+the image before a release does. The unit has to be copied to the host once.
+
 ## 2026/12/28 — docs: contradictions fixed, finished history removed (CR-07)
 
 - `deploy/README.md` had a code block that was never closed, and said a

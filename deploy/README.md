@@ -157,6 +157,20 @@ image — a restart never builds, never pulls, and works with GitHub down.
 unit, `daemon-reload`, then run `pacenotes-update` once as above; the old
 `:latest` image can be removed with `podman rmi` once the new one is healthy.
 
+**When the unit itself changes.** A release moves only the image. A new
+`pacenotes.container` or `pacenotes-update` has to be copied here by hand,
+with the first three commands of §1.2, and the unit restarted:
+
+```sh
+systemctl --user restart pacenotes
+podman exec pacenotes pacenotes-server manifest gen --data /data   # publishing still works
+```
+
+The container's root filesystem is read-only, and it runs with no
+capabilities and no way to gain privileges: only `/data` can be written.
+`deploy/test-container.sh` checks in CI that publishing, a protected
+download, a conflict report, `token mint` and `token backup` work that way.
+
 Check it from the host, without going through Caddy:
 
 ```sh
