@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026/12/28 — deploy: a release that does not start is rolled back (CR-01)
+
+`pacenotes-update` ran `systemctl restart` on its own line under `set -e`,
+so a container that failed to START ended the script there, with `:current`
+left on the broken image. Only a container that started and stayed
+unhealthy was rolled back. Both now take the same path, and the message
+says which of the two happened.
+
+Two more cases came out of the test:
+
+- A crashing release can use up the unit's three starts an hour, and
+  systemd then refused the restart that would have rolled it back. The
+  script clears the counter before each restart.
+- A failed FIRST install left its image tagged `:current`, so running the
+  same version again said "already running; nothing to do" and exited 0.
+  The tag is now removed.
+
+`deploy/test-pacenotes-update.sh` covers all of it with stub `podman` and
+`systemctl` commands, and CI runs it. It fails nine checks against the old
+script. The two failure cases still have to be confirmed on a real host.
+
 ## 2026/11/02 — deploy: the server image builds again (M7)
 
 The v/2.0.1 release failed in "Build and push the server image": `cargo

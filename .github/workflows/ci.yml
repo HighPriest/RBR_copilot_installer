@@ -45,6 +45,17 @@ jobs:
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
           ./actionlint -color
 
+  deploy:
+    name: deploy script
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      # Stubs podman and systemctl, so a rollback is exercised without a host.
+      - name: pacenotes-update rolls back
+        run: bash deploy/test-pacenotes-update.sh
+
   server:
     name: shared + server (linux)
     runs-on: ubuntu-latest

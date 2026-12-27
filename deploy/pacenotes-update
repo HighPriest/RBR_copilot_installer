@@ -22,8 +22,9 @@
 #   2. if that is already what runs, stop — redeploying is a no-op;
 #   3. keep the running image as localhost/pacenotes-server:previous, tag the
 #      new one :current (the tag the Quadlet runs), restart the unit;
-#   4. wait for the container's healthcheck; if it never passes, put
-#      :previous back as :current, restart, and exit 1 so the CI job fails.
+#   4. wait for the container's healthcheck; if the unit does not start or the
+#      check never passes, put the old image back as :current, restart, and
+#      exit 1 so the CI job fails.
 #
 # Not `podman auto-update`: it cannot be limited to one unit, and other
 # containers on the host carry AutoUpdate, so every release would have
@@ -107,8 +108,18 @@ wait_healthy() {
     return 1
 }
 
-restart() {
-    systemctl --user restart "$unit"
+# Restarts the unit and waits for its health; on failure `problem` says which of the two went wrong.
+bring_up() {
+    # A crashing release can spend the unit's start limit, and systemd would then refuse the rollback's restart.
+    systemctl --user reset-failed "$unit" 2> /dev/null || true
+    if ! systemctl --user restart "$unit"; then
+        problem="did not start"
+        return 1
+    fi
+    if ! wait_healthy; then
+        problem="did not become healthy within ${health_timeout}s"
+        return 1
+    fi
 }
 
 if [[ -n "$current_id" ]]; then
@@ -116,9 +127,8 @@ if [[ -n "$current_id" ]]; then
 fi
 "${podman[@]}" tag "$new_id" "$local_image:current"
 echo "pacenotes-update: restarting $unit on $version"
-restart
 
-if wait_healthy; then
+if bring_up; then
     # The registry name is not needed once :current holds the image; dropping
     # it lets the prune below reclaim versions older than :previous. Image AND
     # name, both: `podman untag <image>` alone strips EVERY name, :current
@@ -129,9 +139,11 @@ if wait_healthy; then
     exit 0
 fi
 
-echo "pacenotes-update: $version did not become healthy within ${health_timeout}s" >&2
+echo "pacenotes-update: $version $problem" >&2
 "${podman[@]}" logs --tail 30 "$container" >&2 2> /dev/null || true
 if [[ -z "$current_id" ]]; then
+    # Left tagged, the broken image would make a second try report that it is already running.
+    "${podman[@]}" untag "$new_id" "$local_image:current" > /dev/null 2>&1 || true
     fail "no previous image to roll back to; the unit is left as it is"
 fi
 echo "pacenotes-update: rolling back to the previous image" >&2
@@ -139,8 +151,7 @@ echo "pacenotes-update: rolling back to the previous image" >&2
 # The failed image stays in the registry for debugging; locally it would
 # only accumulate, since nothing else names it.
 "${podman[@]}" untag "$new_id" "$wanted" > /dev/null 2>&1 || true
-restart
-if wait_healthy; then
+if bring_up; then
     fail "rolled back; the previous image is running again"
 fi
-fail "rolled back, but the previous image is not healthy either — check '$unit' by hand"
+fail "rolled back, but the previous image $problem either — check '$unit' by hand"

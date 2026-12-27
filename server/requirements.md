@@ -69,9 +69,9 @@ work is verified is in the root `requirements.md`.
 - `pacenotes-update` is the deploy key's forced `command=`. It takes ONLY an
   `X.Y.Z` version from `SSH_ORIGINAL_COMMAND`, pulls that exact image with
   the host's own `read:packages` token, keeps the running image as
-  `:previous`, restarts, and waits for the healthcheck; an unhealthy
-  container is rolled back to `:previous` and the script exits 1, failing
-  the CI job.
+  `:previous`, restarts, and waits for the healthcheck; a unit that
+  does not start or a container that stays unhealthy is rolled back to
+  `:previous` and the script exits 1, failing the CI job.
 - Not `podman auto-update` and no `AutoUpdate=`: it cannot be scoped to one
   unit, and other containers on the host carry `AutoUpdate`, so every
   release would have updated them too.

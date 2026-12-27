@@ -31,7 +31,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 
 | ID | Severity | Finding | Evidence | Status |
 |---|---|---|---|---|
-| CR-01 | High | `pacenotes-update` does not roll back when the new container fails to start | Reproduced | Open |
+| CR-01 | High | `pacenotes-update` does not roll back when the new container fails to start | Reproduced | Fixed; to confirm on a host |
 | CR-02 | Medium | `pacenotes-update` has CRLF endings in a Windows checkout and fails if copied from there | Reproduced | Open |
 | CR-03 | Medium | Nothing backs up `auth.db` or the packages | Read, open as S9 in `TASKS.md` | Open |
 | CR-04 | Medium | The server container has no hardening | Read | Open |
@@ -213,3 +213,4 @@ first. The shared version must pass the same tests.
 | Date | Finding | Change |
 |---|---|---|
 | 2026-12-27 | all | First review |
+| 2026-12-28 | CR-01 | Reproduced, then fixed with `deploy/test-pacenotes-update.sh` in CI. Also found there: a failed first install reported success when tried again |
