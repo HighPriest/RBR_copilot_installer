@@ -144,6 +144,8 @@ From the design review's period 2. The findings themselves stay in
 - [ ] Confirm the default hostname stays under the project's control, and
       never ship a provider hostname (C3)
 - [ ] Back up `auth.db` and the packages themselves (S9)
+  - [x] Add `token backup`, and test a restore into an empty data root
+  - [ ] Schedule it on the host, from the VPS repository
 - [ ] Document publishing by copy-to-`.tmp`-then-rename (S4)
 - [ ] Document that renaming or moving a package folder is a breaking
       change, because the folder path is the package's identity (P13)

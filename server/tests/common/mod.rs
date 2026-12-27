@@ -53,6 +53,16 @@ impl Server {
         regenerate(data.path());
 
         let connection = pacenotes_server::db::open(":memory:").await.unwrap();
+        Server::start_on(data, connection, limits, trusted).await
+    }
+
+    /// Serves an existing data root and auth database.
+    pub async fn start_on(
+        data: tempfile::TempDir,
+        connection: libsql::Connection,
+        limits: pacenotes_server::reports::Limits,
+        trusted: Vec<pacenotes_server::reports::Cidr>,
+    ) -> Server {
         let state = std::sync::Arc::new(pacenotes_server::routes::AppState {
             store: pacenotes_server::store::ManifestStore::new(data.path()),
             db: connection.clone(),

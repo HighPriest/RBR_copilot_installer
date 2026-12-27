@@ -157,6 +157,9 @@ literal on-disk level: `./data/<game>/packages/<directory>/<name>.zip`.
 - `pacenotes-server token ungrant <token-or-hash> <directory>`
 - `pacenotes-server token revoke <token-or-hash>`
 - `pacenotes-server token list` (shows label, grants, expiry, revoked)
+- `pacenotes-server token backup <file>`: a consistent copy of the auth
+  database (`VACUUM INTO` a temp file, then rename), safe beside a running
+  server. Refuses a remote `--db-url`.
 - `pacenotes-server manifest migrate-to-sidecars --data ./data` — one-off:
   copy values that exist only in manifest.json into sidecars (adds missing
   keys, never overwrites, never pins `0.0.0`/`sha-…`; idempotent).

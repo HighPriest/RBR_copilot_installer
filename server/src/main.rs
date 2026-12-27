@@ -72,6 +72,9 @@ enum TokenCommand {
     Revoke { token_or_hash: String },
     /// Show every credential: label, grants, expiry, revoked.
     List,
+    /// Write a consistent copy of the auth database, replacing the file; safe
+    /// while the server runs. A remote database is its provider's to back up.
+    Backup { destination: std::path::PathBuf },
 }
 
 #[derive(clap::Subcommand)]
@@ -242,6 +245,12 @@ async fn serve(
 }
 
 async fn administer_tokens(db_url: &str, command: TokenCommand) -> anyhow::Result<()> {
+    if matches!(command, TokenCommand::Backup { .. }) {
+        anyhow::ensure!(
+            !pacenotes_server::db::is_remote(db_url),
+            "{db_url} is a remote database; back it up where it is hosted"
+        );
+    }
     let connection = pacenotes_server::db::open(db_url).await?;
     match command {
         TokenCommand::Mint {
@@ -289,6 +298,13 @@ async fn administer_tokens(db_url: &str, command: TokenCommand) -> anyhow::Resul
             println!("revoked {}", pacenotes_server::admin::short_hash(&hash));
         }
         TokenCommand::List => print_credentials(&pacenotes_server::admin::list(&connection).await?),
+        TokenCommand::Backup { destination } => {
+            let count = pacenotes_server::auth_backup::back_up(&connection, &destination).await?;
+            println!(
+                "backed up {count} credential(s) to {}",
+                destination.display()
+            );
+        }
     }
     Ok(())
 }

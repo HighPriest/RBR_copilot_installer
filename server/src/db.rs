@@ -11,9 +11,7 @@ const MIGRATION_0001: &str = include_str!("../migrations/0001_init.sql");
 /// - `libsql://…`, `http://…`, `https://…`: remote Turso, authenticated by
 ///   `PACENOTES_DB_AUTH_TOKEN`, an environment variable so it stays out of the process list
 pub async fn open(db_url: &str) -> anyhow::Result<libsql::Connection> {
-    let is_remote = ["libsql://", "http://", "https://"]
-        .iter()
-        .any(|scheme| db_url.starts_with(scheme));
+    let is_remote = is_remote(db_url);
     let database = if is_remote {
         let token = std::env::var("PACENOTES_DB_AUTH_TOKEN").unwrap_or_default();
         libsql::Builder::new_remote(db_url.to_string(), token)
@@ -52,6 +50,12 @@ pub async fn open(db_url: &str) -> anyhow::Result<libsql::Connection> {
         .await
         .map_err(|e| anyhow::anyhow!("applying migrations/0001_init.sql: {e}"))?;
     Ok(connection)
+}
+
+pub fn is_remote(db_url: &str) -> bool {
+    ["libsql://", "http://", "https://"]
+        .iter()
+        .any(|scheme| db_url.starts_with(scheme))
 }
 
 /// Waits up to 5 s for a lock and, outside `:memory:`, switches to WAL, since

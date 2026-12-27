@@ -34,7 +34,7 @@ git tag v/2.1.0 && git push github v/2.1.0
 ### 1.1 Create the data directory
 
 Everything the server can change lives in one place, so this is also the only
-thing to back up:
+thing to back up (section 5 says how):
 
 ```sh
 mkdir -p ~/pacenotes/data/rbr/packages/public
@@ -465,10 +465,43 @@ percent-encoded (`style/Numeric%20Standard`).
 | Logs | `journalctl --user -u pacenotes -f` |
 | Health | `podman healthcheck run pacenotes` |
 | Publish content | `podman exec pacenotes pacenotes-server manifest gen --data /data` |
-| Back up | `~/pacenotes/data` — `auth.db` above all, and the packages + sidecars (your content; nothing else has a copy). `manifest.json` is regenerated from them |
+| Back up | `podman exec pacenotes pacenotes-server token backup /data/auth-backup.db`, then copy the data directory (see "Back up and restore" below) |
 
 `Restart=on-failure` brings a crashed server back onto the same image; a
 restart never changes the version.
+
+### Back up and restore
+
+Three things have no other copy: `auth.db`, the package zips with their
+sidecars, and the message-of-the-day texts. `reports/` is worth keeping but
+not needed, and `manifest.json` is regenerated at every start.
+
+Never copy `auth.db` itself while the server runs: recent keys may still be
+in `auth.db-wal` beside it. Write a consistent copy first, then back up the
+data directory without the live database:
+
+```sh
+podman exec pacenotes pacenotes-server token backup /data/auth-backup.db
+# then copy ~/pacenotes/data, excluding auth.db, auth.db-wal, auth.db-shm and manifest.json
+```
+
+The command prints how many credentials the copy holds. A 0 where you
+expected keys means it read the wrong database. When and where the copies
+go is host configuration, not part of this repository.
+
+To restore, put the copy into an empty `~/pacenotes/data` and make the
+backup the live database before the server starts:
+
+```sh
+systemctl --user stop pacenotes
+cd ~/pacenotes/data && rm -f auth.db auth.db-wal auth.db-shm
+cp auth-backup.db auth.db
+systemctl --user start pacenotes
+podman exec pacenotes pacenotes-server token list      # the keys are back
+```
+
+`server/tests/restoring_a_backup.rs` does the same into an empty data root
+and checks that the catalogue is served and an existing key still works.
 
 ### Troubleshooting
 

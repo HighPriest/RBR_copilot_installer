@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026/12/28 — server: `token backup`, and a restore that is tested (CR-03)
+
+Nothing backed up `auth.db`, and copying the file while the server runs can
+lose the newest keys, which WAL mode keeps in `auth.db-wal` until a
+checkpoint. `pacenotes-server token backup <file>` writes a consistent copy
+with SQLite's own `VACUUM INTO`, so the host needs no `sqlite3`. It writes
+to a temp file first, so a failed run leaves the last good backup alone.
+
+`deploy/README.md` lists what has no other copy and how to restore it. A
+test restores a backup into an empty data root and checks that the
+catalogue is served and an existing key still downloads. The nightly
+schedule and the destination belong to the VPS repository.
+
 ## 2026/12/28 — repository: LF line endings on every checkout (CR-02)
 
 `.gitattributes` covered `*.sh` and the schemas. `deploy/pacenotes-update`
