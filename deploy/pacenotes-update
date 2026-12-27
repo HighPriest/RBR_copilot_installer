@@ -23,8 +23,9 @@
 #   3. keep the running image as localhost/pacenotes-server:previous, tag the
 #      new one :current (the tag the Quadlet runs), restart the unit;
 #   4. wait for the container's healthcheck; if the unit does not start or the
-#      check never passes, put the old image back as :current, restart, and
-#      exit 1 so the CI job fails.
+#      check never passes, or this script is interrupted (an SSH connection
+#      that drops), put the old image back as :current, restart, and exit 1
+#      so the CI job fails.
 #
 # Not `podman auto-update`: it cannot be limited to one unit, and other
 # containers on the host carry AutoUpdate, so every release would have
@@ -122,36 +123,45 @@ bring_up() {
     fi
 }
 
+roll_back() {
+    # A rollback has to finish even when nobody is left to read what it says.
+    trap '' HUP INT TERM PIPE
+    set +e
+    echo "pacenotes-update: $version $problem" >&2
+    "${podman[@]}" logs --tail 30 "$container" >&2 2> /dev/null
+    if [[ -z "$current_id" ]]; then
+        # Left tagged, the broken image would make a second try report that it is already running.
+        "${podman[@]}" untag "$new_id" "$local_image:current" > /dev/null 2>&1
+        fail "no previous image to roll back to; the unit is left as it is"
+    fi
+    echo "pacenotes-update: rolling back to the previous image" >&2
+    "${podman[@]}" tag "$current_id" "$local_image:current"
+    # The failed image stays in the registry for debugging; locally it would
+    # only accumulate, since nothing else names it.
+    "${podman[@]}" untag "$new_id" "$wanted" > /dev/null 2>&1
+    if bring_up; then
+        fail "rolled back; the previous image is running again"
+    fi
+    fail "rolled back, but the previous image $problem either — check '$unit' by hand"
+}
+
 if [[ -n "$current_id" ]]; then
     "${podman[@]}" tag "$current_id" "$local_image:previous"
 fi
+
+# From here until the new image is accepted, leaving for any reason rolls back.
+problem="was interrupted"
+trap roll_back EXIT
+trap 'exit 1' HUP INT TERM PIPE
 "${podman[@]}" tag "$new_id" "$local_image:current"
 echo "pacenotes-update: restarting $unit on $version"
+bring_up
+trap - EXIT HUP INT TERM PIPE
 
-if bring_up; then
-    # The registry name is not needed once :current holds the image; dropping
-    # it lets the prune below reclaim versions older than :previous. Image AND
-    # name, both: `podman untag <image>` alone strips EVERY name, :current
-    # included, and the prune would then delete the running image.
-    "${podman[@]}" untag "$new_id" "$wanted" > /dev/null 2>&1 || true
-    "${podman[@]}" image prune -f > /dev/null 2>&1 || true
-    echo "pacenotes-update: $version is running and healthy"
-    exit 0
-fi
-
-echo "pacenotes-update: $version $problem" >&2
-"${podman[@]}" logs --tail 30 "$container" >&2 2> /dev/null || true
-if [[ -z "$current_id" ]]; then
-    # Left tagged, the broken image would make a second try report that it is already running.
-    "${podman[@]}" untag "$new_id" "$local_image:current" > /dev/null 2>&1 || true
-    fail "no previous image to roll back to; the unit is left as it is"
-fi
-echo "pacenotes-update: rolling back to the previous image" >&2
-"${podman[@]}" tag "$current_id" "$local_image:current"
-# The failed image stays in the registry for debugging; locally it would
-# only accumulate, since nothing else names it.
+# The registry name is not needed once :current holds the image; dropping it
+# lets the prune below reclaim versions older than :previous. Image AND name,
+# both: `podman untag <image>` alone strips EVERY name, :current included, and
+# the prune would then delete the running image.
 "${podman[@]}" untag "$new_id" "$wanted" > /dev/null 2>&1 || true
-if bring_up; then
-    fail "rolled back; the previous image is running again"
-fi
-fail "rolled back, but the previous image $problem either — check '$unit' by hand"
+"${podman[@]}" image prune -f > /dev/null 2>&1 || true
+echo "pacenotes-update: $version is running and healthy"

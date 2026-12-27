@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026/12/28 — deploy: a lost connection rolls back too (CR-10)
+
+When the SSH connection dropped during a deploy, the next line
+`pacenotes-update` printed killed it. If that came before the rollback, the
+unchecked image stayed `:current`, and every later restart used it.
+
+From the moment `:current` moves until the new image is accepted, leaving
+the script for any reason now rolls back. So a red `deploy` job always means
+the previous version is running, unless the script says otherwise.
+
 ## 2026/12/28 — server: `/ready`, and deploys that check publishing (CR-05)
 
 `/health` answers "ok" as long as the process runs, and the entrypoint

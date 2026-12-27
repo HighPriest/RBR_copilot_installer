@@ -85,14 +85,23 @@ new_host() {
     fi
 }
 
-# Runs the script under test, leaving its output in `output` and its exit code in `status`.
-deploy() {
-    status=0
-    output="$(PATH="$workspace/bin:$PATH" \
+run_script() {
+    PATH="$workspace/bin:$PATH" \
         XDG_RUNTIME_DIR="$STUB_STATE" \
         PACENOTES_CONFIG="$STUB_STATE/config.env" \
         PACENOTES_HEALTH_TIMEOUT=1 \
-        bash "$here/pacenotes-update" 2.0.0 2>&1)" || status=$?
+        bash "$here/pacenotes-update" 2.0.0 2>&1
+}
+
+# Leaves the script's output in `output` and its exit code in `status`.
+deploy() {
+    status=0
+    output="$(run_script)" || status=$?
+}
+
+# A deploy whose reader goes away after the first line, as an SSH connection does.
+deploy_and_disconnect() {
+    output="$(run_script | head -n 1)" || true
 }
 
 image_tagged() {
@@ -176,6 +185,12 @@ for broken in unhealthy-new unstartable-new; do
     deploy
     expect "exit code" 1 "$status"
 done
+
+scenario="a connection lost during a release that never turns healthy"
+new_host good-old unhealthy-new
+deploy_and_disconnect
+expect ":current" good-old "$(image_tagged current)"
+expect "the running image" good-old "$(running_image)"
 
 if ((failures > 0)); then
     echo "$failures check(s) failed"

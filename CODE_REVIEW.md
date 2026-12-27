@@ -40,6 +40,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
 | CR-08 | Low | Conflict reports are never deleted | Read | Open |
 | CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
+| CR-10 | High | A connection lost during a deploy leaves `:current` on an unchecked image | Reproduced | Fixed; to confirm on a host |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -156,10 +157,16 @@ last 30 days.
 - `resolve_hash` passes its input to `LIKE`, so `%`, `_` or an empty string match as wildcards. With a
   single stored key, `token revoke %` revokes it. Require hex characters and a minimum length.
 
+### CR-10: a lost connection leaves an unchecked image
+
+Was a lead. When the SSH connection drops, the script's next `echo` kills it (SIGPIPE). If that is
+before the rollback, `:current` stays on an image that never passed its check.
+
+- **Fix:** from the moment `:current` moves until the new image is accepted, leaving for any reason
+  rolls back, and the rollback itself ignores signals.
+
 ## Leads to check
 
-- [ ] An SSH connection that drops mid-deploy may leave `:current` on an unchecked image. The script
-      has no signal trap; Dashboard's has one.
 - [ ] `wait_healthy` does not check that the running container uses the new image ID.
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
       not, all clients share one report limit.
@@ -221,3 +228,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-07 | Contradictions fixed, three more found on the way. Finished history removed at the maintainer’s choice; both files name the tag that holds it |
 | 2026-12-28 | CR-04 | Hardened. `deploy/test-container.sh` runs the image with the Quadlet’s options in CI; not run yet, as there is no Podman on the development machine |
 | 2026-12-28 | CR-05 | `/ready` covers the start-up publish, the manifest and the database. The maintainer chose that a refused publish is not ready and an empty server is |
+| 2026-12-28 | CR-10 | Lead confirmed and fixed: a deploy whose reader goes away rolls back. Covered by the update test |
