@@ -1,0 +1,215 @@
+# Code review: CoPilot installer and package server
+
+Reviewed 2026-12-27 at `47b56978ed69` (`master`). Partial read: deployment, CI, documents, most of
+the server, and the installer's download, install and uninstall path. The wizard, the zip reader,
+the i18n code and the PowerShell tests were not read.
+
+`DESIGN-REVIEW.md` is the earlier, larger review. This file adds what it did not cover and repeats
+its open items only where they affect a release.
+
+## How to work with this file
+
+1. Take the highest open finding. Check it still applies at the current commit.
+2. Reproduce it with a failing test or command before changing anything. If it does not reproduce,
+   set it to **Rejected** and say why.
+3. Fix one finding per commit. Follow `CLAUDE.md` and the verification bars in `requirements.md`.
+4. Update the Status column and add a line to the log at the end.
+5. A **Lead** is unconfirmed. Turn it into a finding or reject it. Never fix it as it stands.
+6. When a fix changes what a user sees or how the operator works, stop and ask first.
+
+**Stack rule.** Rust, Win32, WinHTTP, axum and libSQL stay. Replace a dependency only if it no
+longer does its job or has lost support, and the replacement removes more code than it adds
+without swapping a library for custom code.
+
+**This repository is public.** Keep real hostnames, addresses, ports and account names out of this
+file. Findings about the host belong in the VPS repository.
+
+## Findings
+
+Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and `systemctl`.
+**Read** means it comes from the code or documents only.
+
+| ID | Severity | Finding | Evidence | Status |
+|---|---|---|---|---|
+| CR-01 | High | `pacenotes-update` does not roll back when the new container fails to start | Reproduced | Open |
+| CR-02 | Medium | `pacenotes-update` has CRLF endings in a Windows checkout and fails if copied from there | Reproduced | Open |
+| CR-03 | Medium | Nothing backs up `auth.db` or the packages | Read, open as S9 in `TASKS.md` | Open |
+| CR-04 | Medium | The server container has no hardening | Read | Open |
+| CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Open |
+| CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Open |
+| CR-07 | Low | Documents contradict the code or each other | Read | Open |
+| CR-08 | Low | Conflict reports are never deleted | Read | Open |
+| CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
+
+### CR-01: no rollback when the unit fails to start
+
+`deploy/pacenotes-update:119` calls `restart` on its own line under `set -e`. If `systemctl`
+returns an error, the script exits there. `:current` already points at the broken image, so every
+later restart uses it too. Rollback works only when the container starts and then stays unhealthy.
+
+The unit also allows three starts an hour (`pacenotes.container:20-21`). A crashing release can use
+them up, and systemd then refuses the rollback restart.
+
+This change passed both cases in the sandbox:
+
+```diff
+ restart() {
++    systemctl --user reset-failed "$unit" 2> /dev/null || true
+     systemctl --user restart "$unit"
+ }
+@@ after tagging :current
+-restart
+-
+-if wait_healthy; then
++if restart && wait_healthy; then
+@@ in the rollback
+-restart
+-if wait_healthy; then
++if restart && wait_healthy; then
+     fail "rolled back; the previous image is running again"
+```
+
+- The failure message still says "did not become healthy within 90s" when the unit never started.
+  Word the two cases differently.
+- **Done when:** a test in `ci.yml` covers a good release, an unhealthy one, one that fails to
+  start, and a first install that fails. Dashboard's `backend/deploy/test-update.sh` stubs `podman`
+  and `systemctl` the same way and is a good model.
+- **Then confirm** both failure cases once on a real host.
+
+### CR-02: line endings
+
+`.gitattributes` covers `*.sh` and `schemas/*.toml`. `pacenotes-update` has no extension, so a
+Windows checkout gives it CRLF. Run from such a copy it stops with
+`set: pipefail: invalid option name`. The `.container` and `.env` files are affected too, and
+Podman keeps a trailing carriage return as part of an environment value.
+
+- **Fix:** add `* text=auto eol=lf` above the existing rules, mark binary files, keep the
+  `schemas/*.toml -text` rule last, then run `git add --renormalize .`.
+- **Done when:** `git ls-files --eol deploy` shows `w/lf` for every file on Windows, and the schema
+  hashes are unchanged.
+
+### CR-03: backup
+
+`auth.db` cannot be recreated, and the packages and sidecars have no other copy.
+
+- **Fix:** define what is copied, how often and to where. Use `sqlite3 auth.db ".backup …"` or stop
+  the service first, because the database runs in WAL mode.
+- **Done when:** a restore into an empty data directory serves the catalogue and accepts an
+  existing key. The schedule itself belongs in the VPS repository.
+
+### CR-04: container hardening
+
+`pacenotes.container` sets none of `ReadOnly=`, `NoNewPrivileges=` or `DropCapability=`, and
+`Containerfile` sets no `USER`, so the server runs as root inside the rootless namespace.
+
+- **Fix:** try `ReadOnly=true`, `NoNewPrivileges=true` and `DropCapability=all`. Only `/data` needs
+  to be writable.
+- **Done when:** publishing, a protected download, a conflict report and `token mint` all work with
+  the options set.
+
+### CR-05: health check
+
+`GET /health` always answers `ok` (`server/src/routes.rs:36`). `entrypoint.sh` starts the server even
+when `manifest gen` fails, so a release that breaks publishing passes the check and stays live. The
+previous manifest is still served, which limits the harm.
+
+- **Fix:** add the readiness endpoint planned under S6 and point `HealthCmd=` at it. Decide what
+  "ready" means on a new, empty server first.
+
+### CR-06: build inputs
+
+- GitHub Actions are pinned by major version in all four workflows. The other two projects pin by
+  commit.
+- `ci.yml:45` downloads and runs a script through `bash <(curl …)`. `docs.yml` downloads D2 and
+  mdBook without a checksum.
+- The Rust toolchain is `stable`, and the base images are tags. A new compiler can fail
+  `-D warnings` or move the size gate without a commit here.
+- **Done when:** each input has a fixed version or digest, and one documented step updates them.
+
+### CR-07: documents
+
+| Where | Problem |
+|---|---|
+| `deploy/README.md:23` | The code block is never closed, so later headings and blocks render wrongly |
+| `deploy/README.md:426-428` | Says downloads can return 403. Line 487 and `CLAUDE.md` say there is no 403, which matches the code |
+| `CLAUDE.md:179` | Describes `legacy/` as part of the repository. `.gitignore:14` ignores it and no file in it is tracked |
+| `TASKS.md`, O2 | "Bind Caddy's plain-HTTP block to loopback, or remove it" is still open. The block is safe only with socket activation, and the snippet does not say so |
+
+The tracked Markdown is 364 KB against 629 KB of source. `CHANGELOG.md` (71 KB) and
+`DESIGN-REVIEW.md` (58 KB) are the largest. Propose moving finished history to an archive; do not
+delete it without asking.
+
+### CR-08: conflict reports
+
+`server/src/reports/report_log.rs:48` appends one file a day and nothing removes old ones. The limits
+allow 600 reports an hour of up to 8 KiB, about 112 MiB a day at worst. `manifest gen` reads only the
+last 30 days.
+
+- **Fix:** delete files older than the window that is read, during `manifest gen`.
+
+### CR-09: credentials
+
+- `admin::mint` (`server/src/admin.rs:62`) inserts the key and each grant separately. If a grant
+  fails, the key stays in the database but is never shown to anyone. Use one transaction.
+- `admin::list` uses `row.get(…).unwrap_or_default()`. `auth/token_lookup.rs` avoids exactly this,
+  because a bad `revoked` value then reads as "not revoked" and the typed call can panic.
+- `resolve_hash` passes its input to `LIKE`, so `%`, `_` or an empty string match as wildcards. With a
+  single stored key, `token revoke %` revokes it. Require hex characters and a minimum length.
+
+## Leads to check
+
+- [ ] An SSH connection that drops mid-deploy may leave `:current` on an unchecked image. The script
+      has no signal trap; Dashboard's has one.
+- [ ] `wait_healthy` does not check that the running container uses the new image ID.
+- [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
+      not, all clients share one report limit.
+- [ ] `Test-WizardDownload.ps1` (63 KB) and `Win32Ui.psm1` (33 KB) run only by hand. Look for
+      repeated steps and for checks that could run without a desktop.
+- [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages.
+- [ ] The installer code not read in this review: wizard, zip, i18n, elevation and the UI wrappers.
+
+## Settled, do not reopen
+
+- The access key is on the elevated process's command line (`installer/src/elevation.rs:17`). The
+  maintainer accepted this for a seamless restart.
+- The installer stays outside the Cargo workspace.
+
+## What is solid
+
+- Names and directories are lookup keys on both sides, never path fragments.
+- Downloads are hashed while streaming and enter the cache only on a match.
+- The ledger is written before files are extracted, so an interrupted install can be undone.
+- Keys are stored as hashes, and the login path rejects a row it cannot decode.
+- The five Rust files sampled had 6–12% comment lines. The excess is in the documents, not the code.
+
+## Baseline
+
+Record these before the first fix and after each batch.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets
+cargo test --workspace --locked
+```
+
+```powershell
+pwsh -File installer/tests/Run-AllTests.ps1   # Windows, needs a desktop session
+```
+
+Also run `cargo audit` in both workspaces, and note the `.exe` size and the largest documents.
+
+## Order of work
+
+1. CR-01 with its test, then CR-02.
+2. CR-03, together with the VPS repository.
+3. CR-07, then CR-04 and CR-05.
+4. The leads, then CR-06, CR-08 and CR-09.
+
+A shared updater for this project and Dashboard is planned in the VPS repository. Fix CR-01 here
+first. The shared version must pass the same tests.
+
+## Log
+
+| Date | Finding | Change |
+|---|---|---|
+| 2026-12-27 | all | First review |

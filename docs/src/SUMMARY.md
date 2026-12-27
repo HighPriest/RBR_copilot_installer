@@ -35,4 +35,5 @@
   - [Installer requirements](installer/requirements.md)
   - [Server requirements](server/requirements.md)
 - [Design review](DESIGN-REVIEW.md)
+- [Code review](CODE_REVIEW.md)
 - [Changelog](CHANGELOG.md)
