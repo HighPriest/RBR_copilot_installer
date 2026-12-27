@@ -166,6 +166,11 @@ systemctl --user restart pacenotes
 podman exec pacenotes pacenotes-server manifest gen --data /data   # publishing still works
 ```
 
+**The unit after 2.0.1 needs a newer image than 2.0.1**: its healthcheck asks
+`/ready`, which 2.0.1 answers with 404. Deploy the next release first, while
+the old unit still asks `/health`, and copy the new unit after it. Rolling
+back to 2.0.1 later means putting the old unit back too.
+
 The container's root filesystem is read-only, and it runs with no
 capabilities and no way to gain privileges: only `/data` can be written.
 `deploy/test-container.sh` checks in CI that publishing, a protected
@@ -174,7 +179,7 @@ download, a conflict report, `token mint` and `token backup` work that way.
 Check it from the host, without going through Caddy:
 
 ```sh
-podman exec pacenotes curl -s localhost:8080/health          # -> ok
+podman exec pacenotes curl -s localhost:8080/ready           # -> ready
 podman exec pacenotes curl -s localhost:8080/packages | head -c 200
 ```
 
@@ -310,7 +315,7 @@ sidecar that does not parse, a zip outside an access directory). Everything
 else still publishes, and the command exits **2** so a script cannot mistake
 it for a clean run; on container start the entrypoint prints a banner for
 it. Exit 1 means nothing was written and the previous manifest is still
-being served.
+being served, and `/ready` answers 503 until a publish succeeds.
 
 ### Optional metadata (sidecars)
 
@@ -479,7 +484,7 @@ percent-encoded (`style/Numeric%20Standard`).
 | Roll back by hand | `podman tag localhost/pacenotes-server:previous localhost/pacenotes-server:current && systemctl --user restart pacenotes` |
 | What is running | `podman image inspect localhost/pacenotes-server:current --format '{{index .Labels "org.opencontainers.image.version"}}'` |
 | Logs | `journalctl --user -u pacenotes -f` |
-| Health | `podman healthcheck run pacenotes` |
+| Health | `podman healthcheck run pacenotes` (asks `/ready`) |
 | Publish content | `podman exec pacenotes pacenotes-server manifest gen --data /data` |
 | Back up | `podman exec pacenotes pacenotes-server token backup /data/auth-backup.db`, then copy the data directory (see "Back up and restore" below) |
 
@@ -543,8 +548,10 @@ exactly like a package that does not exist (there is no 403).
 `PACENOTES_REGISTRY_AUTHFILE` expired or lacks `read:packages`; log in again
 (§1.2). `podman pull --authfile … <image>:<version>` reproduces it by hand.
 
-**A deploy rolled back.** The new image did not pass its healthcheck within
-90 s. `:current` already points at the previous image again; the job log ends
+**A deploy rolled back.** The new image did not start, or did not pass its
+healthcheck within 90 s. `not ready` in the log names the reason. If it says
+that `manifest gen` failed, the lines above it say why: often the content,
+not the release, needs fixing, and then the same version can be deployed again. `:current` already points at the previous image again; the job log ends
 with the failed container's last log lines. Build and test the fix, then tag
 a new release.
 

@@ -5,6 +5,7 @@ pub struct AppState {
     pub store: crate::store::ManifestStore,
     pub db: libsql::Connection,
     pub reports: crate::reports::Reports,
+    pub failed_publish: Option<crate::readiness::FailedPublish>,
 }
 
 type SharedState = axum::extract::State<std::sync::Arc<AppState>>;
@@ -14,6 +15,7 @@ type SharedState = axum::extract::State<std::sync::Arc<AppState>>;
 pub fn router(state: std::sync::Arc<AppState>) -> axum::Router {
     axum::Router::new()
         .route("/health", axum::routing::get(health))
+        .route("/ready", axum::routing::get(ready))
         .route("/packages", axum::routing::get(list_packages))
         .route(
             "/download/{game}/{directory}/{*name}",
@@ -35,6 +37,16 @@ pub fn router(state: std::sync::Arc<AppState>) -> axum::Router {
 
 async fn health() -> &'static str {
     "ok"
+}
+
+/// No auth, so the reason a server is not ready goes to the log only.
+async fn ready(
+    axum::extract::State(state): SharedState,
+) -> Result<&'static str, crate::error::AppError> {
+    match crate::readiness::check(&state).await {
+        Ok(()) => Ok("ready"),
+        Err(e) => Err(crate::error::AppError::not_ready(e)),
+    }
 }
 
 #[derive(serde::Deserialize)]

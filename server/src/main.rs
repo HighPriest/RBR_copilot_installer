@@ -28,6 +28,10 @@ enum Command {
             value_delimiter = ','
         )]
         trusted_proxies: Vec<String>,
+        /// The container's entrypoint sets this when `manifest gen` could not
+        /// run; `/ready` then answers 503 until a publish succeeds.
+        #[arg(long)]
+        publish_failed: bool,
     },
     /// Credential administration (mint/grant/ungrant/revoke/list).
     Token {
@@ -125,7 +129,8 @@ async fn main() -> anyhow::Result<std::process::ExitCode> {
             data,
             db_url,
             trusted_proxies,
-        } => serve(listen, data, db_url, trusted_proxies)
+            publish_failed,
+        } => serve(listen, data, db_url, trusted_proxies, publish_failed)
             .await
             .map(|()| std::process::ExitCode::SUCCESS),
         Command::Token { db_url, command } => administer_tokens(&db_url, command)
@@ -183,6 +188,7 @@ async fn serve(
     data: String,
     db_url: String,
     trusted_proxies: Vec<String>,
+    publish_failed: bool,
 ) -> anyhow::Result<()> {
     tracing::info!(%listen, %data, %db_url, "starting");
 
@@ -201,8 +207,12 @@ async fn serve(
     }
 
     let data_dir = std::path::PathBuf::from(&data);
+    let store = pacenotes_server::store::ManifestStore::new(&data_dir);
+    let failed_publish =
+        publish_failed.then(|| pacenotes_server::readiness::FailedPublish::before_start(&store));
     let state = std::sync::Arc::new(pacenotes_server::routes::AppState {
-        store: pacenotes_server::store::ManifestStore::new(&data_dir),
+        store,
+        failed_publish,
         db: pacenotes_server::db::open(&db_url).await?,
         reports: pacenotes_server::reports::Reports::new(
             data_dir.join(pacenotes_server::store::REPORTS_DIR),

@@ -47,6 +47,17 @@ impl AppError {
         }
     }
 
+    /// Logs the cause and answers 503 without it.
+    pub fn not_ready(error: impl std::fmt::Display) -> Self {
+        tracing::error!(error = %error, "not ready");
+        Self {
+            status: axum::http::StatusCode::SERVICE_UNAVAILABLE,
+            code: "not_ready",
+            message: "The server is not ready.".to_string(),
+            retry_after: None,
+        }
+    }
+
     /// Too many conflict reports from this client, or overall.
     pub fn rate_limited(retry_after: u64) -> Self {
         Self {

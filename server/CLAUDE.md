@@ -127,6 +127,10 @@ literal on-disk level: `./data/<game>/packages/<directory>/<name>.zip`.
 ## Endpoints
 
 - `GET /health` → 200 "ok"
+- `GET /ready` (`readiness.rs`) → 200 / 503, the reason only in the log.
+  `serve --publish-failed`, set by `deploy/entrypoint.sh` when `manifest gen`
+  exits neither 0 nor 2, keeps it at 503 until `manifest.json` is rewritten.
+  Withheld packages (exit 2) are still ready.
 - `GET /whoami` → 200 `shared::KeyStatus { expires_at }` for a live key,
   401 otherwise. How a client validates a key.
 - `GET /packages[?game=<id>]` → shared::Manifest filtered to public +

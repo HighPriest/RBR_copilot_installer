@@ -52,6 +52,17 @@ pub async fn open(db_url: &str) -> anyhow::Result<libsql::Connection> {
     Ok(connection)
 }
 
+/// Whether the credential tables answer.
+pub async fn check(connection: &libsql::Connection) -> anyhow::Result<()> {
+    let failed = |e| anyhow::anyhow!("querying the auth database: {e}");
+    let mut rows = connection
+        .query("SELECT 1 FROM tokens LIMIT 1", ())
+        .await
+        .map_err(failed)?;
+    rows.next().await.map_err(failed)?;
+    Ok(())
+}
+
 pub fn is_remote(db_url: &str) -> bool {
     ["libsql://", "http://", "https://"]
         .iter()

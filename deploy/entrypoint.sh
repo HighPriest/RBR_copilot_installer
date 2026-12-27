@@ -20,7 +20,9 @@ if [ "${PACENOTES_GEN_ON_START:-1}" = "1" ]; then
                 echo "  Some packages were withheld — read the ERROR lines above."
             else
                 echo "entrypoint: manifest gen FAILED (exit $status)."
-                echo "  Nothing was written; the PREVIOUS manifest is being served."
+                echo "  Nothing was written; the PREVIOUS manifest is being served,"
+                echo "  and /ready answers 503 until a publish succeeds."
+                set -- "$@" --publish-failed
             fi
             echo "=================================================================="
         fi

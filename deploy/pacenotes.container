@@ -42,8 +42,9 @@ NoNewPrivileges=true
 DropCapability=all
 
 # No PublishPort: only Caddy, which terminates TLS, reaches `pacenotes:8080`.
-# pacenotes-update waits on this healthcheck before it calls a deploy good.
-HealthCmd=curl --fail --silent http://localhost:8080/health
+# pacenotes-update waits on this healthcheck before it calls a deploy good:
+# the last publish worked, the manifest loads and the auth database answers.
+HealthCmd=curl --fail --silent http://localhost:8080/ready
 HealthInterval=1m
 HealthTimeout=10s
 HealthRetries=3

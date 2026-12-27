@@ -2,7 +2,7 @@
 
 Reviewed 2026-10-24 at commit `06dfc91`. This file keeps only the findings
 nobody has acted on, with their reasoning. An ID that other documents name
-and this file does not (D1–D12, P1–P12, S1, C1, O1 …) was resolved; the full
+and this file does not (D1–D12, P1–P12, S1, S6, C1, O1 …) was resolved; the full
 review, with how each was fixed, is in git:
 
 ```sh
@@ -68,10 +68,6 @@ the sizes differ, which hides the damage rather than preventing it.
       start hashes every zip.
 - [ ] `--check`, a dry run that prints the diff, and `--strict`, which fails
       on warnings.
-
-### S6: `/health` says "ok" even with nothing to serve
-
-- [ ] `/ready`: whether the manifest loaded and the database answers.
 
 ### S7: The database
 

@@ -35,7 +35,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-02 | Medium | `pacenotes-update` has CRLF endings in a Windows checkout and fails if copied from there | Reproduced | Fixed |
 | CR-03 | Medium | Nothing backs up `auth.db` or the packages | Read, open as S9 in `TASKS.md` | Fixed here; schedule is in the VPS repository |
 | CR-04 | Medium | The server container has no hardening | Read | Fixed; CI to confirm, then copy to the host |
-| CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Open |
+| CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Fixed; copy the unit after the next release |
 | CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Open |
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
 | CR-08 | Low | Conflict reports are never deleted | Read | Open |
@@ -167,6 +167,8 @@ last 30 days.
       repeated steps and for checks that could run without a desktop.
 - [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages.
 - [ ] The installer code not read in this review: wizard, zip, i18n, elevation and the UI wrappers.
+- [ ] `cargo test` once reported `conflict_reports` as failed on Windows, with no failing assertion in the
+      output kept. 25 full runs and 60 runs of that test alone did not repeat it.
 
 ## Settled, do not reopen
 
@@ -218,3 +220,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-03 | `token backup` and a tested restore. The nightly run is set up from the VPS repository |
 | 2026-12-28 | CR-07 | Contradictions fixed, three more found on the way. Finished history removed at the maintainer’s choice; both files name the tag that holds it |
 | 2026-12-28 | CR-04 | Hardened. `deploy/test-container.sh` runs the image with the Quadlet’s options in CI; not run yet, as there is no Podman on the development machine |
+| 2026-12-28 | CR-05 | `/ready` covers the start-up publish, the manifest and the database. The maintainer chose that a refused publish is not ready and an empty server is |

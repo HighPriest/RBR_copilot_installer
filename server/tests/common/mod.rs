@@ -53,18 +53,33 @@ impl Server {
         regenerate(data.path());
 
         let connection = pacenotes_server::db::open(":memory:").await.unwrap();
-        Server::start_on(data, connection, limits, trusted).await
+        Server::serve(data, connection, false, limits, trusted).await
     }
 
-    /// Serves an existing data root and auth database.
+    /// Serves an existing data root and auth database, as after a start whose
+    /// `manifest gen` failed or did not.
     pub async fn start_on(
         data: tempfile::TempDir,
         connection: libsql::Connection,
+        publish_failed: bool,
+    ) -> Server {
+        let limits = pacenotes_server::reports::Limits::default();
+        Server::serve(data, connection, publish_failed, limits, Vec::new()).await
+    }
+
+    async fn serve(
+        data: tempfile::TempDir,
+        connection: libsql::Connection,
+        publish_failed: bool,
         limits: pacenotes_server::reports::Limits,
         trusted: Vec<pacenotes_server::reports::Cidr>,
     ) -> Server {
+        let store = pacenotes_server::store::ManifestStore::new(data.path());
+        let failed_publish = publish_failed
+            .then(|| pacenotes_server::readiness::FailedPublish::before_start(&store));
         let state = std::sync::Arc::new(pacenotes_server::routes::AppState {
-            store: pacenotes_server::store::ManifestStore::new(data.path()),
+            store,
+            failed_publish,
             db: connection.clone(),
             reports: pacenotes_server::reports::Reports::new(
                 data.path().join(pacenotes_server::store::REPORTS_DIR),

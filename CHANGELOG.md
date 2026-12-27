@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026/12/28 — server: `/ready`, and deploys that check publishing (CR-05)
+
+`/health` answers "ok" as long as the process runs, and the entrypoint
+starts the server even when `manifest gen` fails. A release that broke
+publishing therefore passed the updater's check and stayed live.
+
+`GET /ready` is 200 only when the start-up publish worked, the manifest
+loads and the auth database answers. The container's healthcheck uses it,
+so `pacenotes-update` rolls such a release back. A new, empty server is
+ready, and so is one that withheld some packages.
+
+The cost, accepted by the maintainer: when it is the CONTENT that makes
+`manifest gen` refuse, releases roll back too until it is fixed. The old
+catalogue is served throughout.
+
+`/health` is unchanged, since installers use it. Deploy the next release
+before copying the new unit to the host: 2.0.1 has no `/ready`.
+
 ## 2026/12/28 — deploy: the container can write only its data (CR-04)
 
 The server ran as root inside its container with a writable filesystem and

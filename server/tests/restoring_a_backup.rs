@@ -29,13 +29,7 @@ async fn a_restore_into_an_empty_data_root_serves_the_catalogue_and_accepts_the_
         pacenotes_server::db::open(&restored_data.path().join("auth.db").display().to_string())
             .await
             .unwrap();
-    let restored = common::Server::start_on(
-        restored_data,
-        connection,
-        pacenotes_server::reports::Limits::default(),
-        Vec::new(),
-    )
-    .await;
+    let restored = common::Server::start_on(restored_data, connection, false).await;
 
     assert_eq!(
         restored.listed(Some(&key)).await,

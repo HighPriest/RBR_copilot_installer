@@ -146,7 +146,11 @@ directory or category where a game belongs, a game folder with no
 - `GET /motd?lang=xx` — `text/plain` from `data/motd/<lang>.txt`, falling
   back to `en`, 404 when there is none (treat exactly like being offline).
   No auth. `lang` is restricted to `[a-z]{2,8}` server-side.
-- `GET /health` — 200, no auth.
+- `GET /health` — 200, no auth: the process answers.
+- `GET /ready` — no auth, for the deployment only (installers never ask it).
+  200 when the start-up publish worked, the manifest loads and the auth
+  database answers; 503 `ApiError` otherwise, without the reason. An empty
+  catalogue is ready. The container's healthcheck uses it.
 - `POST /report/conflict` — no auth, body `shared::ConflictReport`
   `{game, installer, conflicts: [{file, packages: ["dir/name", …]}]}`, the
   packages of each file in INSTALL ORDER (last = winner). An installer

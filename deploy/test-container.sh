@@ -42,6 +42,14 @@ expect_status() {
     echo "PASS  $what"
 }
 
+wait_answering() {
+    for _ in $(seq 30); do
+        curl --fail --silent --output /dev/null "http://$address/health" && return 0
+        sleep 1
+    done
+    fail "the server never answered"
+}
+
 server() {
     podman exec "$container" pacenotes-server "$@"
 }
@@ -65,11 +73,8 @@ podman run --detach --name "$container" --publish "$address:8080" \
     --volume "$data:/data:Z" \
     "$image" > /dev/null
 
-for _ in $(seq 30); do
-    podman healthcheck run "$container" > /dev/null 2>&1 && break
-    sleep 1
-done
-podman healthcheck run "$container" > /dev/null || fail "the healthcheck never passed"
+wait_answering
+podman healthcheck run "$container" > /dev/null || fail "the healthcheck does not pass"
 echo "PASS  the Quadlet's healthcheck"
 
 expect_status "a public download" 200 "http://$address/download/rbr/public/language/polish"
@@ -95,6 +100,14 @@ if podman exec "$container" sh -c 'touch /usr/local/bin/x' 2> /dev/null; then
     fail "the root filesystem is writable"
 fi
 echo "PASS  nothing outside /data is writable"
+
+rm "$data/rbr/schema.toml"
+podman restart "$container" > /dev/null
+wait_answering
+if podman healthcheck run "$container" > /dev/null 2>&1; then
+    fail "a start whose publish was refused passed the healthcheck"
+fi
+expect_status "the old catalogue survives a refused publish" 200 "http://$address/download/rbr/public/language/polish"
 
 podman stop --time 30 "$container" > /dev/null
 [[ "$(podman inspect --format '{{.State.ExitCode}}' "$container")" == 0 ]] || fail "it did not stop cleanly"

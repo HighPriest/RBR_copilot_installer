@@ -26,12 +26,17 @@ impl ManifestStore {
         self.data_dir.join(crate::store::MANIFEST_FILE)
     }
 
+    /// When `manifest.json` was last written; `None` when there is none.
+    pub fn modified(&self) -> Option<std::time::SystemTime> {
+        std::fs::metadata(self.manifest_path())
+            .and_then(|metadata| metadata.modified())
+            .ok()
+    }
+
     /// A missing manifest is an empty one; an unreadable one keeps the last
     /// good copy serving, because a bad publish must not fail requests.
     pub fn current(&self) -> pacenotes_shared::Manifest {
-        let disk_mtime = std::fs::metadata(self.manifest_path())
-            .and_then(|metadata| metadata.modified())
-            .ok();
+        let disk_mtime = self.modified();
         {
             let cached = self.cache.read().unwrap_or_else(|e| e.into_inner());
             if cached.is_loaded && cached.mtime == disk_mtime {
