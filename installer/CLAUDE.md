@@ -275,7 +275,7 @@ after the second folder is deleted.
   - A revision that is NOT a real incompatibility (a fixed comment, a
     reordering) goes in `schema::ALSO_ACCEPTED` with a line saying why it
     does not matter — otherwise people learn to click through the prompt.
-  See S1 in `DESIGN-REVIEW.md` and S11 in `server/TASKS.md`.
+  See S11 in `server/TASKS.md`.
 
 ## Module map
 

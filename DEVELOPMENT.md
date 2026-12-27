@@ -149,7 +149,7 @@ Eight steps, in order, and what each one is actually for:
 | 3 | `cargo test` | The pure modules: game detection, the two scene models, sha256, the cache, the run log, size formatting. No Windows needed; CI runs these. |
 | 4 | `Test-ReleaseVersion.ps1` | Builds from a `v/X.Y.Z` tag and from none, and reads the version back out of the binary: file properties and user agent. Then checks every malformed tag fails the build (§6). |
 | 5 | `Test-BinarySize.ps1` | The 700 kB release gate, and that the exe needs no Visual C++ redistributable or any other DLL Windows does not ship. Also produces the `.exe` the next three steps run. |
-| 6 | `Test-HttpClient.ps1` | Builds and starts a real `pacenotes-server`, then drives the installer's `--selftest-http` against it: health, anonymous vs bearer, 401/403/404, unreachable, a body over the 8 MiB buffering cap (from a loopback listener: the real server never sends one), and `--selftest-download` through a stand-in that fails it once (retried) or for good (not), and that the server's access log names this build's user agent. WinHTTP cannot be unit tested, so this is the only honest check of it. Needs no desktop, so **CI runs it**. |
+| 6 | `Test-HttpClient.ps1` | Builds and starts a real `pacenotes-server`, then drives the installer's `--selftest-http` against it: health, anonymous vs bearer, 401/404, unreachable, a body over the 8 MiB buffering cap (from a loopback listener: the real server never sends one), and `--selftest-download` through a stand-in that fails it once (retried) or for good (not), and that the server's access log names this build's user agent. WinHTTP cannot be unit tested, so this is the only honest check of it. Needs no desktop, so **CI runs it**. |
 | 7 | `ui\Test-UiLayout.ps1` | Walks scenes 1-3 against a deliberately dead server (`--server http://127.0.0.1:1`), once per shipped language, asserting every caption against what `res/installer.rc` defines. Also a folder this account cannot write (scene 3 must stop and say why), a restart as administrator resuming on scene 3, and the keyboard: where focus starts, scene 3's Tab order and its Enter, through the dialog manager. |
 | 8 | `ui\Test-WizardDownload.ps1` | Walks the **whole wizard**, scenes 1-7, against a live server holding a nested catalogue, with real downloads into a throwaway cache. Asserts both gates, the lists, the summary, the cache on disk and the run log's header and times. Later passes: Configure, a route switch, Restore, a failing `/health`, downloads that fail once or for good, and the game running from this folder or another. |
 
@@ -187,12 +187,12 @@ one cost real debugging time, and each is commented at its call site.
 ### 4.2 The server and shared
 
 ```sh
-cargo test                       # unit tests + server/tests/api.rs
+cargo test                       # unit tests + server/tests/*.rs
 cargo clippy --workspace --all-targets
 cargo fmt --all -- --check
 ```
 
-`server/tests/api.rs` is the auth matrix: anonymous, a credential with no
+`server/tests/access_matrix.rs` is the auth matrix: anonymous, a credential with no
 grants, one directory, several; plus expired, revoked, ungranted, 404 and
 traversal attempts.
 

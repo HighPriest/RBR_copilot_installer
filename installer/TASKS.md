@@ -315,7 +315,7 @@ is in the current design. See the CHANGELOG and git history.
 ## Pre-release hardening
 
 From the design review's period 2. Specs for each are in
-`installer/requirements.md`; the findings are in `DESIGN-REVIEW.md`.
+`installer/requirements.md`; `DESIGN-REVIEW.md` says where to read a finding.
 Ordered security first, then what support needs, then what a user hits.
 
 - [x] **C1** Decide what happens on a redirect

@@ -37,7 +37,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-04 | Medium | The server container has no hardening | Read | Open |
 | CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Open |
 | CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Open |
-| CR-07 | Low | Documents contradict the code or each other | Read | Open |
+| CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
 | CR-08 | Low | Conflict reports are never deleted | Read | Open |
 | CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
 
@@ -216,3 +216,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-01 | Reproduced, then fixed with `deploy/test-pacenotes-update.sh` in CI. Also found there: a failed first install reported success when tried again |
 | 2026-12-28 | CR-02 | LF for every text file; `git ls-files --eol` shows no CRLF, and the schema hash is unchanged |
 | 2026-12-28 | CR-03 | `token backup` and a tested restore. The nightly run is set up from the VPS repository |
+| 2026-12-28 | CR-07 | Contradictions fixed, three more found on the way. Finished history removed at the maintainer’s choice; both files name the tag that holds it |

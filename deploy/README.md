@@ -26,6 +26,7 @@ git tag v/2.1.0 && git push github v/2.1.0
        release  installer .exe  -> GitHub Releases (public)
        server   server image    -> ghcr.io/<owner>/pacenotes-server:2.1.0 (private)
        deploy   ssh host "2.1.0" -> ~/.local/bin/pacenotes-update 2.1.0
+```
 
 ---
 
@@ -425,7 +426,8 @@ podman exec pacenotes pacenotes-server token revoke  <token-or-hash>
 
 `GET /packages` never returns 401/403. A caller with a bad, expired or
 revoked key silently sees the public listing, so nobody can discover
-directory names by probing. Downloads are where 401/403 appear.
+directory names by probing. A download answers 401 without a live key and 404
+without the grant, exactly as for a package that does not exist.
 
 ---
 

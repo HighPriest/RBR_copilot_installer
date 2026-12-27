@@ -133,14 +133,16 @@ See root `CLAUDE.md`, "Install model".
 
 ### Supply chain and operations
 
-From the design review's period 2. The findings themselves stay in
-`DESIGN-REVIEW.md`.
+From the design review's period 2. `DESIGN-REVIEW.md` says where to read a
+resolved finding.
 
 - [ ] Sign the `.exe` with Authenticode in CD and publish its SHA-256 (O2)
 - [ ] Pin the toolchain and the base images by digest (O2)
 - [x] Publish a versioned server artifact rather than a branch tip (O2)
-- [ ] Bind Caddy's plain-HTTP block to loopback, or remove it (O2)
-- [ ] Make the `EnvironmentFile` path agree with `deploy/README.md` (O2)
+- [x] Bind Caddy's plain-HTTP block to loopback, or remove it (O2)
+  - [x] Kept, with its condition written in the snippet: it is private only
+        while Caddy uses socket activation and publishes no port
+- [x] Make the `EnvironmentFile` path agree with `deploy/README.md` (O2)
 - [ ] Confirm the default hostname stays under the project's control, and
       never ship a provider hostname (C3)
 - [ ] Back up `auth.db` and the packages themselves (S9)

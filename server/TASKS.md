@@ -127,7 +127,7 @@ protocol in the root `CLAUDE.md`.
 
 ## S12 — Period-2 hardening
 
-IDs point into `DESIGN-REVIEW.md`.
+`DESIGN-REVIEW.md` says where to read the findings these IDs name.
 
 - [x] Stop enumeration through status codes: 401 without a live key, 404
       with one, no 403 at all (D3)

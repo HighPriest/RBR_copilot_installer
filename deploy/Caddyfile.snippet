@@ -10,7 +10,9 @@ pacenotes.example.com {
 	log
 }
 
-# Optional: reach it from this host; needs the NetworkAlias in caddy.container (deploy/README.md).
+# Optional: reach it from other containers; needs the NetworkAlias in caddy.container (deploy/README.md).
+# Plain HTTP carries access keys unencrypted, so add it only while Caddy gets its public ports from
+# caddy.socket and publishes none itself: with PublishPort=80 this block answers the internet.
 http://pacenotes.example.com {
 	bind 0.0.0.0 [::1] {
 		protocols h1

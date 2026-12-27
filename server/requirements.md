@@ -6,18 +6,18 @@ work is verified is in the root `requirements.md`.
 
 ## Publishing (`manifest gen`)
 
-- Field precedence is **sidecar > the previous `manifest.json` > the
-  protocol default**, per field. That keeps a re-run idempotent — it can
-  never downgrade metadata — while letting a publisher change one field by
-  touching one line. `size`, `sha256` and `updated_at` ignore both and
-  always come from the file.
-- A malformed sidecar is **fatal, not a warning**. `deny_unknown_fields`
-  plus a hard error means a typo such as `categoy = "sounds"` can never
-  publish a package with silently defaulted metadata.
+- The sidecar is the ONLY source of its fields; what it leaves out takes the
+  protocol default. Nothing is read from the previous `manifest.json` except
+  to refuse a run that would drop a value it carries. `size`, `sha256` and
+  `updated_at` always come from the file.
+- A malformed sidecar is **an error, not a warning**: it withholds its own
+  package, the rest publishes, and the run exits 2. `deny_unknown_fields`
+  means a typo such as `categoy = "sounds"` can never publish a package with
+  silently defaulted metadata.
 - Everything merely suspicious is a collected warning on stderr: a sidecar
   with no zip, a dangling or ill-formed `requires`, a public package
   requiring a protected one, a dependency in another game.
-- Warnings are returned as data (`Generated { manifest, warnings }`) so
+- Warnings are returned as data (`Generated { manifest, warnings, errors }`) so
   they can be tested rather than only observed in a log.
 - The manifest is a pure function of zips, sidecars and schemas. A sidecar
   without `version` gets `sha-<first 8 hex of sha256>`.
@@ -32,8 +32,9 @@ work is verified is in the root `requirements.md`.
 - `/packages` never returns 4xx. An expired, revoked, unknown or malformed
   credential silently gets the anonymous listing, because status codes
   there would let a caller enumerate directory names.
-- `/download` resolves the package BEFORE deciding access, so a package
-  that does not exist is 404 for everyone.
+- `/download` never tells a stranger whether a package exists: on a
+  non-public directory no live key is 401 either way, and a missing grant is
+  the same 404 as a missing package.
 - `TokenRow::is_live` is the single definition of "not revoked, not
   expired". The listing filter and the download decision both call it, so
   they cannot drift apart.

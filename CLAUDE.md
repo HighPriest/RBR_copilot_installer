@@ -176,8 +176,9 @@ Any protocol change = change `shared/` first, then both sides in the same PR.
 
 ## Reference material
 
-`legacy/` contains the original C# sources (`DownloadManager.cs`,
-`InstallationForm.cs`, `Program.cs`). Port *behavior users depend on*
+`legacy/` is a local, git-ignored folder holding the original C# sources
+(`DownloadManager.cs`, `InstallationForm.cs`, `Program.cs`); a fresh clone
+does not have it. Port *behavior users depend on*
 (overlay layout, ini generation, restore-to-pristine), not mechanisms the
 new install model supersedes (backup/FilipekMod/unpacked staging dirs,
 oldest-zip restore). `installer/CLAUDE.md` says which is which.
