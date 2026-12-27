@@ -41,6 +41,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-08 | Low | Conflict reports are never deleted | Read | Open |
 | CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
 | CR-10 | High | A connection lost during a deploy leaves `:current` on an unchecked image | Reproduced | Fixed; to confirm on a host |
+| CR-11 | Medium | `pacenotes-update` reports success when the unit runs a different image | Reproduced | Fixed; to confirm on a host |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -165,9 +166,17 @@ before the rollback, `:current` stays on an image that never passed its check.
 - **Fix:** from the moment `:current` moves until the new image is accepted, leaving for any reason
   rolls back, and the rollback itself ignores signals.
 
+### CR-11: a healthy container is not proof the release runs
+
+Was a lead. `wait_healthy` asks only whether the container named `pacenotes` is healthy. If the unit
+runs another image, because its `Image=` differs or a restart changed nothing, the script still
+reports "running and healthy".
+
+- **Fix:** compare the running container's image ID with the one deployed, and treat a difference
+  as a failed deploy.
+
 ## Leads to check
 
-- [ ] `wait_healthy` does not check that the running container uses the new image ID.
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
       not, all clients share one report limit.
 - [ ] `Test-WizardDownload.ps1` (63 KB) and `Win32Ui.psm1` (33 KB) run only by hand. Look for
@@ -229,3 +238,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-04 | Hardened. `deploy/test-container.sh` runs the image with the Quadlet’s options in CI; not run yet, as there is no Podman on the development machine |
 | 2026-12-28 | CR-05 | `/ready` covers the start-up publish, the manifest and the database. The maintainer chose that a refused publish is not ready and an empty server is |
 | 2026-12-28 | CR-10 | Lead confirmed and fixed: a deploy whose reader goes away rolls back. Covered by the update test |
+| 2026-12-28 | CR-11 | Lead confirmed and fixed. The container test checks in CI that real Podman prints both IDs the same way |

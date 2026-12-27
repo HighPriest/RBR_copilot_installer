@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026/12/28 — deploy: the running image is checked, not assumed (CR-11)
+
+`pacenotes-update` accepted a release as soon as the `pacenotes` container
+was healthy, whatever image it ran. With a unit whose `Image=` names
+something else it reported success and changed nothing. It now compares the
+container's image ID with the one it deployed, and a difference is a failed
+deploy that says what to look at.
+
 ## 2026/12/28 — deploy: a lost connection rolls back too (CR-10)
 
 When the SSH connection dropped during a deploy, the next line

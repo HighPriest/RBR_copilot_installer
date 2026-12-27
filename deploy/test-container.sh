@@ -75,6 +75,8 @@ podman run --detach --name "$container" --publish "$address:8080" \
 
 wait_answering
 podman healthcheck run "$container" > /dev/null || fail "the healthcheck does not pass"
+[[ "$(podman container inspect --format '{{.Image}}' "$container")" == "$(podman image inspect --format '{{.Id}}' "$image")" ]] \
+    || fail "a container's .Image is not its image's .Id, which pacenotes-update compares"
 echo "PASS  the Quadlet's healthcheck"
 
 expect_status "a public download" 200 "http://$address/download/rbr/public/language/polish"

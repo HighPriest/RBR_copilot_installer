@@ -109,8 +109,9 @@ wait_healthy() {
     return 1
 }
 
-# Restarts the unit and waits for its health; on failure `problem` says which of the two went wrong.
+# Restarts the unit and waits until the image with this ID runs and is healthy; `problem` says what went wrong.
 bring_up() {
+    local expected_id="$1" started_id
     # A crashing release can spend the unit's start limit, and systemd would then refuse the rollback's restart.
     systemctl --user reset-failed "$unit" 2> /dev/null || true
     if ! systemctl --user restart "$unit"; then
@@ -119,6 +120,11 @@ bring_up() {
     fi
     if ! wait_healthy; then
         problem="did not become healthy within ${health_timeout}s"
+        return 1
+    fi
+    started_id="$("${podman[@]}" container inspect --format '{{.Image}}' "$container" || true)"
+    if [[ "$started_id" != "$expected_id" ]]; then
+        problem="is not the image the unit started ($started_id); does its Image= name $local_image:current?"
         return 1
     fi
 }
@@ -139,7 +145,7 @@ roll_back() {
     # The failed image stays in the registry for debugging; locally it would
     # only accumulate, since nothing else names it.
     "${podman[@]}" untag "$new_id" "$wanted" > /dev/null 2>&1
-    if bring_up; then
+    if bring_up "$current_id"; then
         fail "rolled back; the previous image is running again"
     fi
     fail "rolled back, but the previous image $problem either — check '$unit' by hand"
@@ -155,7 +161,7 @@ trap roll_back EXIT
 trap 'exit 1' HUP INT TERM PIPE
 "${podman[@]}" tag "$new_id" "$local_image:current"
 echo "pacenotes-update: restarting $unit on $version"
-bring_up
+bring_up "$new_id"
 trap - EXIT HUP INT TERM PIPE
 
 # The registry name is not needed once :current holds the image; dropping it

@@ -34,6 +34,7 @@ case "$1 ${2:-}" in
     "pull "*) cp "$STUB_STATE/registry/${last##*:}" "$(tag_file "$last")" ;;
     "image inspect") cat "$(tag_file "$last")" ;;
     "image prune") ;;
+    "container inspect") running ;;
     "tag "*) resolve "$2" > "$STUB_STATE/resolved" && mv "$STUB_STATE/resolved" "$(tag_file "$3")" ;;
     "untag "*) rm "$(tag_file "${3:?untag without a name strips every name}")" ;;
     "healthcheck run") [[ "$(running)" == good-* ]] ;;
@@ -55,7 +56,8 @@ case "$2" in
             echo "Start request repeated too quickly." >&2
             exit 1
         fi
-        image="$(cat "$STUB_STATE/tags/localhost_pacenotes-server_current")"
+        image="$(cat "$STUB_STATE/unit_image" 2> /dev/null \
+            || cat "$STUB_STATE/tags/localhost_pacenotes-server_current")"
         echo $((starts + 1)) > "$STUB_STATE/starts"
         case "$image" in
             unstartable-*) echo "Job for pacenotes.service failed." >&2; exit 1 ;;
@@ -191,6 +193,13 @@ new_host good-old unhealthy-new
 deploy_and_disconnect
 expect ":current" good-old "$(image_tagged current)"
 expect "the running image" good-old "$(running_image)"
+
+scenario="a unit that does not run the deployed image"
+new_host good-old good-new
+printf good-elsewhere > "$STUB_STATE/unit_image"
+deploy
+expect "exit code" 1 "$status"
+expect_output "2.0.0 is not the image the unit started"
 
 if ((failures > 0)); then
     echo "$failures check(s) failed"
