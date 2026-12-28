@@ -34,8 +34,8 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-01 | High | `pacenotes-update` does not roll back when the new container fails to start | Reproduced | Fixed; to confirm on a host |
 | CR-02 | Medium | `pacenotes-update` has CRLF endings in a Windows checkout and fails if copied from there | Reproduced | Fixed |
 | CR-03 | Medium | Nothing backs up `auth.db` or the packages | Read, open as S9 in `TASKS.md` | Fixed here; schedule is in the VPS repository |
-| CR-04 | Medium | The server container has no hardening | Read | Fixed, confirmed in CI; copy the unit after the next release |
-| CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Fixed; copy the unit after the next release |
+| CR-04 | Medium | The server container has no hardening | Read | Fixed, confirmed in CI; the unit can go to the host now |
+| CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Fixed, `/ready` answers on the host; the unit can go there now |
 | CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Fixed, confirmed in CI |
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
 | CR-08 | Low | Conflict reports are never deleted | Read | Fixed |
@@ -346,3 +346,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-17 | The maintainer keeps the remote client, with its advisories, while the database is local |
 | 2026-12-28 | lead | Both host leads checked on the host, read only, and rejected |
 | 2026-12-28 | CI | First run with all fixes passed: CR-04 and CR-06 are confirmed, and real Podman prints both IDs of CR-11 the same way |
+| 2026-12-28 | release | 2.1.0 released and deployed by the previous `pacenotes-update`, healthy and ready. CR-01, CR-10 and CR-11 wait for the new updater on the host |
