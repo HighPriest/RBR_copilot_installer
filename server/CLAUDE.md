@@ -113,7 +113,7 @@ literal on-disk level: `./data/<game>/packages/<directory>/<name>.zip`.
   JSON; a 401 carries `WWW-Authenticate: Bearer`. `/packages` never 4xxs —
   it silently filters to public + granted directories.
 - Token rows decode FAIL-CLOSED (an undecodable column is an error, never a
-  default). Decode from `row.get_value`: libsql 0.6's typed `row.get::<i64>`
+  default). Decode from `row.get_value`: libsql's typed `row.get::<i64>`
   PANICS on a type mismatch instead of returning an error.
 - Public packages never touch the auth DB, and `/packages` falls back to the
   public listing on a DB error: a database blip must not take the free

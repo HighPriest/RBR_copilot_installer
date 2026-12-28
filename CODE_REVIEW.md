@@ -48,6 +48,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-15 | Medium | Choosing another game folder keeps the previous folder’s selection | Reproduced | Fixed |
 | CR-16 | Medium | A route taken right after typing uses the previous folder | Reproduced | Fixed |
 | CR-17 | Medium | Dependencies with published advisories | Reproduced with `cargo audit` | Fixed, except `libsql`’s remote client: maintainer to decide |
+| CR-18 | Low | libSQL closes a database connection twice | Reproduced | Fixed |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -237,18 +238,30 @@ unsound and yanked versions. None is a known way into this server or installer.
   and `yoke-derive` updated. The installer's audit is clean.
 - **Left, for the maintainer:** 8 vulnerabilities and one unmaintained crate, all in the old
   `rustls` 0.22 and `h2` 0.3 that `libsql` uses to reach a *remote* database. A server with a local
-  `auth.db` compiles that code and never runs it. `libsql` 0.10.0 still brings the same versions
-  and needs CMake to build, so upgrading does not help. The choices are to accept this while the
+  `auth.db` compiles that code and never runs it. `libsql` 0.10.0 (CR-18) still brings the
+  same versions, so upgrading did not help. The choices are to accept this while the
   database is local, or to drop the `remote` and `tls` features and with them the promise that
   moving to Turso is only a change of `--db-url`.
+
+### CR-18: libSQL closes a database connection twice
+
+Under load, the `conflict_reports` tests crashed in 2 of 720 runs, and the three stack traces taken end
+in the second close. `libsql` 0.6.0 closes the handle in two nested `Drop`s. The second one reads freed
+memory and can hit another open connection, which then fails with "API misuse".
+
+The server and its commands open one connection each, so there it happens only at exit; 300 runs
+of `token list` did not crash.
+
+- **Fix:** `libsql` 0.10.0, the first release that clears the handle after closing it. Versions up to 0.9.30
+  that were checked do not. Both versions read a database the other has written to, so a rollback works.
+- **Test:** `server/tests/database_connections.rs` fails in 11 of 25 runs with 0.6.0 and in none with
+  0.10.0.
 
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
       not, all clients share one report limit.
 - [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages.
-- [ ] `cargo test` once reported `conflict_reports` as failed on Windows, with no failing assertion in the
-      output kept. 25 full runs and 60 runs of that test alone did not repeat it.
 
 ## Settled, do not reopen
 
@@ -314,3 +327,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-06 | Pinned, with one script that refreshes the pins. The nightly-only clippy failures of the baseline are gone with it |
 | 2026-12-28 | CR-08 | Deleted after a successful publish. A longer history has to be copied elsewhere, as `deploy/README.md` now says |
 | 2026-12-28 | CR-09 | All reproduced with tests. Raised to Medium: revoking a mistyped raw key reported success |
+| 2026-12-28 | CR-18 | The lead about `conflict_reports` leads here: the crash is rare and leaves no assertion, as in the run first seen. CR-17 said `libsql` 0.10.0 needs CMake; it does not with the features used here |

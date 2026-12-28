@@ -1,6 +1,6 @@
 //! Columns of a credential row, decoded fail-closed: SQLite lets any type into
 //! any column, and a default would turn a damaged `revoked` into a live key.
-//! Raw values are read because libsql 0.6's typed `row.get` panics on a mismatch.
+//! Raw values are read because libsql's typed `row.get` panics on a mismatch.
 
 pub fn integer(row: &libsql::Row, index: i32, column: &str) -> anyhow::Result<i64> {
     match value(row, index, column)? {

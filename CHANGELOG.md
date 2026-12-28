@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026/12/28 — server: a database connection is closed once (CR-18)
+
+`libsql` 0.6.0 closed each connection twice. The server and the `token`
+commands use one connection, so they risked a crash only at exit; the tests,
+which open many, sometimes did crash. `libsql` is now 0.10.0. The database
+file is unchanged, and the previous release can still open it.
+
 ## 2026/12/28 — server: `token` commands fail instead of guessing (CR-09)
 
 - `token revoke`, `grant` and `ungrant` with a raw `pcn_…` key that is not
