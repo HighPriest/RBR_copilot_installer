@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn the_access_log_never_sees_a_raw_key() {
-        let key = crate::auth::mint_token();
+        let key = crate::auth::mint_token().unwrap();
         let label = super::key_label(&authorization(&format!("Bearer {key}")));
         assert_eq!(label, crate::auth::hash_token(&key)[..12]);
         assert_eq!(super::key_label(&axum::http::HeaderMap::new()), "-");

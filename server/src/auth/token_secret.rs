@@ -6,10 +6,11 @@ const TOKEN_BODY_LEN: usize = 43;
 
 /// `pcn_` + 32 random bytes as unpadded base64url; the caller shows it once
 /// and stores only `hash_token` of it.
-pub fn mint_token() -> String {
+pub fn mint_token() -> anyhow::Result<String> {
     let mut bytes = [0u8; 32];
-    <rand::rngs::OsRng as rand::RngCore>::fill_bytes(&mut rand::rngs::OsRng, &mut bytes);
-    format!("{TOKEN_PREFIX}{}", base64url(&bytes))
+    rand::TryRng::try_fill_bytes(&mut rand::rngs::SysRng, &mut bytes)
+        .map_err(|e| anyhow::anyhow!("reading the system's random number generator: {e}"))?;
+    Ok(format!("{TOKEN_PREFIX}{}", base64url(&bytes)))
 }
 
 /// Lowercase hex sha256: the only form of a credential the server keeps.
@@ -61,14 +62,14 @@ mod tests {
             super::hash_token("abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
-        let token = super::mint_token();
+        let token = super::mint_token().unwrap();
         assert!(!super::hash_token(&token).contains(&token));
     }
 
     #[test]
     fn minted_tokens_are_prefixed_unique_and_url_safe() {
-        let first = super::mint_token();
-        let second = super::mint_token();
+        let first = super::mint_token().unwrap();
+        let second = super::mint_token().unwrap();
         assert_ne!(first, second);
         assert!(first.starts_with(super::TOKEN_PREFIX), "{first}");
         let encoded_32_bytes = 43;
@@ -89,7 +90,7 @@ mod tests {
     fn only_minted_shapes_are_well_formed() {
         let body = "A".repeat(43);
         for good in [
-            super::mint_token(),
+            super::mint_token().unwrap(),
             format!("pcn_{body}"),
             format!("pcn_{}abc", "-_9z".repeat(10)),
         ] {

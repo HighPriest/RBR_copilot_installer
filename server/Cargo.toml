@@ -19,7 +19,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 axum = "=0.8.9"
 tokio = { version = "=1.55.1", features = ["macros", "rt-multi-thread", "fs", "signal"] }
-tower-http = { version = "=0.6.11", features = ["trace"] }
+tower-http = { version = "=0.7.1", features = ["trace"] }
 tracing = "=0.1.45"
 tracing-subscriber = { version = "=0.3.24", features = ["env-filter"] }
 # No `replication`: this server never creates embedded replicas, and it is most of the build.
@@ -30,8 +30,8 @@ libsql = { version = "=0.10.0", default-features = false, features = [
 ] }
 # Only for `rusqlite`, without which libsql-sys calls Unix-only APIs and fails to build on Windows.
 libsql-sys = { version = "=0.10.0", features = ["rusqlite"] }
-sha2 = "=0.10.9"          # token hashing (server has no size budget)
-rand = "=0.8.8"           # token minting (admin CLI)
+sha2 = "=0.11.3"          # token hashing (server has no size budget)
+rand = { version = "=0.10.5", default-features = false, features = ["std", "sys_rng"] } # token minting (admin CLI)
 # `env` feature: flags fall back to PACENOTES_* env vars (server/CLAUDE.md).
 clap = { version = "=4.6.10", features = ["derive", "env"] }
 anyhow = "=1.0.105"
@@ -43,5 +43,5 @@ toml = "=1.2.3"
 
 [dev-dependencies]
 tempfile = "=3.27.0"
-reqwest = { version = "=0.12.28", default-features = false, features = ["json"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["json"] }
 pacenotes-shared = { workspace = true }

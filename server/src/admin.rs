@@ -82,7 +82,7 @@ pub async fn mint(
         check_grantable(directory)?;
     }
 
-    let token = crate::auth::mint_token();
+    let token = crate::auth::mint_token()?;
     let hash = crate::auth::hash_token(&token);
     let created_at = crate::auth::now();
     let expires_at = expires_days.map(|days| created_at + days * SECONDS_PER_DAY);
@@ -369,7 +369,7 @@ mod tests {
     #[tokio::test]
     async fn revoking_an_unknown_raw_key_is_an_error_that_does_not_repeat_it() {
         let connection = open_database().await;
-        let never_stored = crate::auth::mint_token();
+        let never_stored = crate::auth::mint_token().unwrap();
         let error = super::revoke(&connection, &never_stored)
             .await
             .unwrap_err()
