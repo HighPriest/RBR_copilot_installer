@@ -43,6 +43,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-10 | High | A connection lost during a deploy leaves `:current` on an unchecked image | Reproduced | Fixed; to confirm on a host |
 | CR-11 | Medium | `pacenotes-update` reports success when the unit runs a different image | Reproduced | Fixed; to confirm on a host |
 | CR-12 | High | Going back from the questions and downloading again locks the wizard | Reproduced | Fixed |
+| CR-13 | Low | A wizard test fails on a correctly drawn screen | Reproduced | Fixed |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -186,6 +187,14 @@ and Cancel are all disabled there, and Esc does nothing: the user can only kill 
 - **Fix:** each selection sent on from scene 4 starts a new transfer. Cancel, which stayed disabled
   on scene 5 after a transfer, is offered there again.
 
+### CR-13: a wizard test that fails on a correct screen
+
+`Test-WizardDownload.ps1` reported "a partial box, not a blank space" as failed on the baseline
+run. A picture of the tree shows the box drawn correctly. The check counted pixels dark in every
+channel, and Windows 11 fills the partial box with a blue whose blue channel is bright, so it saw 1.
+
+- **Fix:** count a pixel when any channel is low. A blank space still counts zero.
+
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
@@ -251,3 +260,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-10 | Lead confirmed and fixed: a deploy whose reader goes away rolls back. Covered by the update test |
 | 2026-12-28 | CR-11 | Lead confirmed and fixed. The container test checks in CI that real Podman prints both IDs the same way |
 | 2026-12-28 | CR-12 | Found by reading the wizard, reproduced and fixed. `Test-WizardDownload.ps1` has a ninth pass for going back |
+| 2026-12-28 | CR-13 | The baseline’s one failing wizard check was the test, not the installer |

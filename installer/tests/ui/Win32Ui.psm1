@@ -457,11 +457,12 @@ function Invoke-TreeCheckbox {
 }
 
 function Get-TreeCheckboxInk {
-    <#  How many dark pixels an item's checkbox is drawn with, as a person
-        sees it: an empty box is its border alone, a partial one adds the
-        mark inside, and a state with no image draws nothing at all. The
-        tree's window is rendered with PrintWindow, as Get-ControlFill
-        does, so the wizard need not be in front. #>
+    <#  How many pixels an item's checkbox is drawn with, as a person sees
+        it: an empty box is its border alone, a partial one is filled with
+        the accent colour, and a state with no image draws nothing at all.
+        A pixel counts when ANY channel is low, since that accent is a bright
+        blue. The tree's window is rendered with PrintWindow, as
+        Get-ControlFill does, so the wizard need not be in front. #>
     param([Parameter(Mandatory)][IntPtr]$Tree, [Parameter(Mandatory)][IntPtr]$Item)
     Add-Type -AssemblyName System.Drawing
     $box = Get-TreeCheckbox -Tree $Tree -Item $Item
@@ -480,7 +481,7 @@ function Get-TreeCheckboxInk {
     for ($y = $top; $y -lt $top + $box.Size; $y++) {
         for ($x = $left; $x -lt $left + $box.Size; $x++) {
             $pixel = $bitmap.GetPixel($x, $y)
-            if ([Math]::Max($pixel.R, [Math]::Max($pixel.G, $pixel.B)) -lt 160) { $ink++ }
+            if ([Math]::Min($pixel.R, [Math]::Min($pixel.G, $pixel.B)) -lt 160) { $ink++ }
         }
     }
     $bitmap.Dispose()
