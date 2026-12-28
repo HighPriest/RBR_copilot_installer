@@ -263,7 +263,8 @@ of `token list` did not crash.
       not, all clients share one report limit. On the host, for the network the unit joins:
       `podman network inspect <network> --format '{{range .Subnets}}{{.Subnet}}{{end}}'`.
 - [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages:
-      time a restart on the host with and without `:Z`.
+      `podman info --format '{{.Host.Security.SELinuxEnabled}}'` on the host first. `false` means `:Z`
+      does nothing there and the lead can be rejected; `true` means timing a restart with and without it.
 
 ## Settled, do not reopen
 
