@@ -2,5 +2,5 @@
 # Changing it means the base image in deploy/Containerfile too
 # (DEVELOPMENT.md, "Updating the pinned tools").
 [toolchain]
-channel = "1.98.1"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]

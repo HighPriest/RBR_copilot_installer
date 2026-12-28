@@ -18,10 +18,10 @@ pacenotes-shared = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 axum = "=0.8.9"
-tokio = { version = "=1.53.3", features = ["macros", "rt-multi-thread", "fs", "signal"] }
+tokio = { version = "=1.55.1", features = ["macros", "rt-multi-thread", "fs", "signal"] }
 tower-http = { version = "=0.6.11", features = ["trace"] }
-tracing = "=0.1.44"
-tracing-subscriber = { version = "=0.3.23", features = ["env-filter"] }
+tracing = "=0.1.45"
+tracing-subscriber = { version = "=0.3.24", features = ["env-filter"] }
 # No `replication`: this server never creates embedded replicas, and it is most of the build.
 libsql = { version = "=0.10.0", default-features = false, features = [
   "core",
@@ -33,15 +33,15 @@ libsql-sys = { version = "=0.10.0", features = ["rusqlite"] }
 sha2 = "=0.10.9"          # token hashing (server has no size budget)
 rand = "=0.8.8"           # token minting (admin CLI)
 # `env` feature: flags fall back to PACENOTES_* env vars (server/CLAUDE.md).
-clap = { version = "=4.6.7", features = ["derive", "env"] }
-anyhow = "=1.0.104"
+clap = { version = "=4.6.10", features = ["derive", "env"] }
+anyhow = "=1.0.105"
 # ReaderStream, so a download streams instead of buffering a whole zip.
-tokio-util = { version = "=0.7.19", features = ["io"] }
+tokio-util = { version = "=0.7.20", features = ["io"] }
 # Sidecar parsing for `manifest gen`; the installer only ever sees the merged JSON.
-toml = "=1.1.6"
+toml = "=1.2.3"
 # Versions are pinned exactly (M0); bump deliberately + commit Cargo.lock.
 
 [dev-dependencies]
-tempfile = "=3.24.0"
+tempfile = "=3.27.0"
 reqwest = { version = "=0.12.28", default-features = false, features = ["json"] }
 pacenotes-shared = { workspace = true }

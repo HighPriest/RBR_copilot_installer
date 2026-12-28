@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026/12/28 — dependencies: Rust 1.100.1 and compatible crate updates
+
+The compiler goes from 1.98.1 to 1.100.1; 1.101.0 has no Docker image yet.
+Every crate is at its newest compatible version, and CI uses actionlint
+1.7.12 and D2 0.12.1. The installer grows from 627.5 to 632 kB.
+
+Not taken, because each is a breaking release: `rand` 0.10, `sha2` 0.11,
+`tower-http` 0.7, `reqwest` 0.13, `windows-sys` 0.101, `miniz_oxide` 0.9 and
+`embed-resource` 3. `cargo audit` reports what it did before (CR-17).
+
+For developers: rustup installs Rust 1.100.1 on the first `cargo` command.
+
 ## 2026/12/28 — server image: Debian trixie
 
 The image is built on and runs on Debian 13 (trixie) instead of 12

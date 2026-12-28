@@ -12,7 +12,7 @@
 
 # Both images are pinned by digest; the compiler is rust-toolchain.toml's.
 # They share one Debian release, because the binary needs the glibc it was built with or newer.
-FROM docker.io/library/rust:1.98.1-slim-trixie@sha256:4cd829461bd5c4d511c32e269da9cb8929223b666519d8004e35fc8d1d771ab7 AS builder
+FROM docker.io/library/rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e AS builder
 
 # libsql compiles bundled SQLite, so a C toolchain is required. No OpenSSL:
 # the server speaks plain HTTP and Caddy terminates TLS (server/CLAUDE.md).

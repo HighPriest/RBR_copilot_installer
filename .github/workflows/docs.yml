@@ -19,8 +19,8 @@ on:
 env:
   CARGO_TERM_COLOR: always
   # Pinned: a new D2 or mdBook release changes the site only when this does.
-  D2_VERSION: v0.9.0
-  D2_SHA256: 5669ddc46b99e942cc96078f4a4e36d5e62103348f4c05179ede27802fdd87a9
+  D2_VERSION: v0.12.1
+  D2_SHA256: a8f0d81ba6f9899ea077abdb50e8dde210de012c0f9234ae1d1aee15e6165bfe
   MDBOOK_VERSION: v0.5.4
   MDBOOK_SHA256: 3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7
 

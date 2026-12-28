@@ -319,7 +319,9 @@ fetches. Update them together, every few months or for a security fix:
 
 1. Change the versions you want: the compiler in `rust-toolchain.toml` and in
    the `rust:` tag of `deploy/Containerfile` (CI fails if they differ), and
-   `*_VERSION` in `.github/workflows/`.
+   `*_VERSION` in `.github/workflows/`. Docker Hub gets a new compiler some
+   days after its release; until then step 2 stops with a 404, so take the
+   newest version that has an image.
 2. Run `.github/update-pins.sh`. It rewrites every commit, digest and
    checksum to match, and takes the newest Actions within their major.
 3. Run `cargo update` and `cargo audit` in the root and in `installer/`.
