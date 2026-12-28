@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026/12/28 — dependencies: security updates (CR-17)
+
+`serde_json`, `url`, `webpki-roots`, `rustix`, `tokio` and a few yanked
+versions updated for published advisories. The ones that remain are in the
+code `libsql` uses for a remote database, which a local `auth.db` never
+runs; `CODE_REVIEW.md` CR-17 has the choices.
+
 ## 2026/12/28 — installer: Enter right after typing a folder uses that folder (CR-16)
 
 Scene 3 waits 400 ms after the last key before it looks at the folder.

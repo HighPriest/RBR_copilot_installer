@@ -47,6 +47,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-14 | Medium | A package can overwrite the installer’s own records in `.pacenotes\` | Reproduced | Fixed |
 | CR-15 | Medium | Choosing another game folder keeps the previous folder’s selection | Reproduced | Fixed |
 | CR-16 | Medium | A route taken right after typing uses the previous folder | Reproduced | Fixed |
+| CR-17 | Medium | Dependencies with published advisories | Reproduced with `cargo audit` | Fixed, except `libsql`’s remote client: maintainer to decide |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -225,6 +226,20 @@ that time used the folder from before: the previous one, or "no game found" for 
 
 - **Fix:** taking a route looks at the folder first when that is still due.
 
+### CR-17: dependencies with published advisories
+
+`cargo audit` on the baseline: 13 vulnerabilities in the workspace and 3 in the installer, plus
+unsound and yanked versions. None is a known way into this server or installer.
+
+- **Fixed:** `serde`, `serde_json`, `tokio`, `url`, `webpki-roots`, `rustix`, `pin-project-lite`
+  and `yoke-derive` updated. The installer's audit is clean.
+- **Left, for the maintainer:** 8 vulnerabilities and one unmaintained crate, all in the old
+  `rustls` 0.22 and `h2` 0.3 that `libsql` uses to reach a *remote* database. A server with a local
+  `auth.db` compiles that code and never runs it. `libsql` 0.10.0 still brings the same versions
+  and needs CMake to build, so upgrading does not help. The choices are to accept this while the
+  database is local, or to drop the `remote` and `tls` features and with them the promise that
+  moving to Turso is only a change of `--db-url`.
+
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
@@ -293,3 +308,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-16 | Reproduced and fixed; covered by the ninth pass |
 | 2026-12-28 | lead | The rest of the installer is read: CR-12 to CR-16 came from it. zip, i18n, elevation, the workers and the UI wrappers gave nothing else |
 | 2026-12-28 | lead | `Test-WizardDownload.ps1`: seven copies of the walk to scene 3 and three stand-in servers became one helper each; same 151 checks. What is left needs the wizard: the ledger, cache and restore rules behind it have their own tests in `cargo test` |
+| 2026-12-28 | CR-17 | Patch updates taken in both workspaces. `libsql` 0.10.0 tried and left: same old TLS stack |
