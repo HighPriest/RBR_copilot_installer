@@ -34,9 +34,9 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-01 | High | `pacenotes-update` does not roll back when the new container fails to start | Reproduced | Fixed; to confirm on a host |
 | CR-02 | Medium | `pacenotes-update` has CRLF endings in a Windows checkout and fails if copied from there | Reproduced | Fixed |
 | CR-03 | Medium | Nothing backs up `auth.db` or the packages | Read, open as S9 in `TASKS.md` | Fixed here; schedule is in the VPS repository |
-| CR-04 | Medium | The server container has no hardening | Read | Fixed; CI to confirm, then copy to the host |
+| CR-04 | Medium | The server container has no hardening | Read | Fixed, confirmed in CI; copy the unit after the next release |
 | CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Fixed; copy the unit after the next release |
-| CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Fixed; CI to confirm |
+| CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Fixed, confirmed in CI |
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
 | CR-08 | Low | Conflict reports are never deleted | Read | Fixed |
 | CR-09 | Medium | Minting a key is not atomic, and admin commands decode rows less strictly than login | Reproduced | Fixed |
@@ -47,7 +47,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-14 | Medium | A package can overwrite the installer’s own records in `.pacenotes\` | Reproduced | Fixed |
 | CR-15 | Medium | Choosing another game folder keeps the previous folder’s selection | Reproduced | Fixed |
 | CR-16 | Medium | A route taken right after typing uses the previous folder | Reproduced | Fixed |
-| CR-17 | Medium | Dependencies with published advisories | Reproduced with `cargo audit` | Fixed, except `libsql`’s remote client: maintainer to decide |
+| CR-17 | Medium | Dependencies with published advisories | Reproduced with `cargo audit` | Fixed; `libsql`’s remote client accepted by the maintainer |
 | CR-18 | Low | libSQL closes a database connection twice | Reproduced | Fixed |
 
 ### CR-01: no rollback when the unit fails to start
@@ -236,12 +236,11 @@ unsound and yanked versions. None is a known way into this server or installer.
 
 - **Fixed:** `serde`, `serde_json`, `tokio`, `url`, `webpki-roots`, `rustix`, `pin-project-lite`
   and `yoke-derive` updated. The installer's audit is clean.
-- **Left, for the maintainer:** 8 vulnerabilities and one unmaintained crate, all in the old
+- **Accepted by the maintainer:** 8 vulnerabilities and one unmaintained crate, all in the old
   `rustls` 0.22 and `h2` 0.3 that `libsql` uses to reach a *remote* database. A server with a local
   `auth.db` compiles that code and never runs it. `libsql` 0.10.0 (CR-18) still brings the
-  same versions, so upgrading did not help. The choices are to accept this while the
-  database is local, or to drop the `remote` and `tls` features and with them the promise that
-  moving to Turso is only a change of `--db-url`.
+  same versions, so upgrading did not help. The remote client stays, so that
+  moving to Turso is only a change of `--db-url`. Look at these again before making that move.
 
 ### CR-18: libSQL closes a database connection twice
 
@@ -259,10 +258,10 @@ of `token list` did not crash.
 
 ## Leads to check
 
-- [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
+- [x] Rejected: the host's setting matches its network. `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
       not, all clients share one report limit. On the host, for the network the unit joins:
       `podman network inspect <network> --format '{{range .Subnets}}{{.Subnet}}{{end}}'`.
-- [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages:
+- [x] Rejected: SELinux is off on the host, so `:Z` does nothing there. `:Z` on the data volume relabels every file at each start. Measure it with the real packages:
       `podman info --format '{{.Host.Security.SELinuxEnabled}}'` on the host first. `false` means `:Z`
       does nothing there and the lead can be rejected; `true` means timing a restart with and without it.
 
@@ -307,7 +306,7 @@ Also run `cargo audit` in both workspaces, and note the `.exe` size and the larg
 | Markdown in the repository | 364 KB | 278 KB |
 | Largest documents | not kept | `installer/DESIGN.md` 36 KB, `installer/CLAUDE.md` 35 KB, `deploy/README.md` 25 KB |
 
-Not run yet: the CI jobs changed here and `deploy/test-container.sh`, which need a push.
+CI passed at `c78f0c1` with the pinned inputs, `deploy/test-container.sh` on real Podman included.
 
 ## Order of work
 
@@ -344,3 +343,6 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-08 | Deleted after a successful publish. A longer history has to be copied elsewhere, as `deploy/README.md` now says |
 | 2026-12-28 | CR-09 | All reproduced with tests. Raised to Medium: revoking a mistyped raw key reported success |
 | 2026-12-28 | CR-18 | The lead about `conflict_reports` leads here: the crash is rare and leaves no assertion, as in the run first seen. CR-17 said `libsql` 0.10.0 needs CMake; it does not with the features used here |
+| 2026-12-28 | CR-17 | The maintainer keeps the remote client, with its advisories, while the database is local |
+| 2026-12-28 | lead | Both host leads checked on the host, read only, and rejected |
+| 2026-12-28 | CI | First run with all fixes passed: CR-04 and CR-06 are confirmed, and real Podman prints both IDs of CR-11 the same way |
