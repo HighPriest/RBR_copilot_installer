@@ -42,6 +42,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
 | CR-10 | High | A connection lost during a deploy leaves `:current` on an unchecked image | Reproduced | Fixed; to confirm on a host |
 | CR-11 | Medium | `pacenotes-update` reports success when the unit runs a different image | Reproduced | Fixed; to confirm on a host |
+| CR-12 | High | Going back from the questions and downloading again locks the wizard | Reproduced | Fixed |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -175,6 +176,16 @@ reports "running and healthy".
 - **Fix:** compare the running container's image ID with the one deployed, and treat a difference
   as a failed deploy.
 
+### CR-12: going back from the questions locks the wizard
+
+Found while reading the installer. Download/Update, Download, then **Back** on scene 5 and
+**Download** again opens scene 4b, which does nothing, because it had already run once. Next, Back
+and Cancel are all disabled there, and Esc does nothing: the user can only kill the process.
+`DESIGN.md` promises that the next selection runs a transfer of its own.
+
+- **Fix:** each selection sent on from scene 4 starts a new transfer. Cancel, which stayed disabled
+  on scene 5 after a transfer, is offered there again.
+
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
@@ -239,3 +250,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-05 | `/ready` covers the start-up publish, the manifest and the database. The maintainer chose that a refused publish is not ready and an empty server is |
 | 2026-12-28 | CR-10 | Lead confirmed and fixed: a deploy whose reader goes away rolls back. Covered by the update test |
 | 2026-12-28 | CR-11 | Lead confirmed and fixed. The container test checks in CI that real Podman prints both IDs the same way |
+| 2026-12-28 | CR-12 | Found by reading the wizard, reproduced and fixed. `Test-WizardDownload.ps1` has a ninth pass for going back |

@@ -45,6 +45,12 @@ pub unsafe extern "system" fn configuration_page(
                 crate::wizard::page::set_header(dialog, crate::i18n::IDS_S5_TITLE);
                 crate::wizard::page::set_buttons(dialog, ctl::PSWIZB_BACK | ctl::PSWIZB_NEXT);
                 crate::wizard::page::set_next_text(dialog, crate::i18n::IDS_BTN_INSTALL);
+                // Scene 4b disables it as its transfer ends.
+                crate::ui::enable(
+                    crate::wizard::page::sheet(dialog),
+                    crate::ui::IDCANCEL,
+                    true,
+                );
                 populate_lists(dialog);
                 crate::wizard::page::reply(dialog, 0)
             }

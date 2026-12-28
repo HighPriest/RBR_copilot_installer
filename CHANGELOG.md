@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026/12/28 — installer: Back from the questions no longer locks the wizard (CR-12)
+
+Going back from the configuration questions and pressing Download again
+opened the download page with nothing running and Next, Back and Cancel all
+disabled. The page remembered it had already run and did not start. Every
+selection sent on from the tree now starts a transfer of its own, which
+fetches only what the cache does not hold.
+
+Cancel is also offered on the questions again: after a transfer it stayed
+disabled there.
+
 ## 2026/12/28 — deploy: the running image is checked, not assumed (CR-11)
 
 `pacenotes-update` accepted a release as soon as the `pacenotes` container

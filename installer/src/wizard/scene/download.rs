@@ -228,5 +228,7 @@ unsafe fn on_download(dialog: HWND) -> isize {
         return crate::wizard::page::stay(dialog);
     }
     state.chosen = state.tree.checked_keys();
+    // Every selection sent on gets a transfer of its own, a second one after Back included.
+    state.download_started = false;
     crate::wizard::page::reply(dialog, 0)
 }

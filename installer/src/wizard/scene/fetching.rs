@@ -70,6 +70,7 @@ unsafe fn start(dialog: HWND) {
         return;
     }
     state.download_started = true;
+    super::progress_page::set_progress(dialog, 0);
 
     let missing: Vec<pacenotes_shared::PackageInfo> = state
         .tree
@@ -197,8 +198,6 @@ unsafe fn back_to_selection(dialog: HWND, state: &mut crate::wizard::state::Wiza
         state,
         "nothing to configure yet: back to the selection",
     );
-    state.download_started = false;
-    super::progress_page::set_progress(dialog, 0);
     let sheet = crate::wizard::page::sheet(dialog);
     let selection = crate::wizard::control_ids::IDD_S4_DOWNLOAD;
     wm::PostMessageW(sheet, ctl::PSM_SETCURSELID, 0, selection as LPARAM);

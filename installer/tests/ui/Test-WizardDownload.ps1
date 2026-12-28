@@ -46,7 +46,7 @@ $IDC_S5_LANG_LABEL = 341; $IDC_S5_LANG = 342
 $IDC_S5_VOICE_LABEL = 343; $IDC_S5_VOICE = 344
 $IDC_S5_STYLE_LABEL = 345; $IDC_S5_STYLE = 346
 $IDC_S7_RESULT = 361; $IDC_S7_DETAIL = 362; $IDC_S7_LOG = 363
-$PSBTN_NEXT = 1; $PSBTN_FINISH = 2
+$PSBTN_NEXT = 1; $PSBTN_FINISH = 2; $IDCANCEL = 2
 $TVM_GETCOUNT = 0x1105; $TVM_GETNEXTITEM = 0x110A; $TVGN_ROOT = 0; $TVGN_NEXT = 1; $TVGN_CHILD = 4; $TVGN_NEXTVISIBLE = 6; $EM_GETLINECOUNT = 0x00BA
 
 $crateRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -73,6 +73,42 @@ function Assert-Equal {
 function Get-FreePort {
     $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $l.Start(); $p = $l.LocalEndpoint.Port; $l.Stop(); return $p
+}
+
+<#  A folder that really is an RBR install, so scene 3 lets it through. #>
+function New-GameFolder([string]$Name) {
+    $folder = Join-Path $work $Name
+    [void](New-Item -ItemType Directory -Force -Path $folder)
+    [void](New-Item -ItemType File -Path (Join-Path $folder 'RichardBurnsRally_SSE.exe'))
+    return $folder
+}
+
+<#  Walks a new wizard to scene 3, and returns its page. #>
+function Open-FolderScene([IntPtr]$Sheet) {
+    $p = Wait-ForPageControl -Sheet $Sheet -CtrlId $IDC_S1_COMBO
+    [void][NativeUi]::SendMessageW([NativeUi]::GetDlgItem($p, $IDC_S1_COMBO), 0x014E, [IntPtr]$Language, [IntPtr]::Zero)
+    Press-WizardButton -Sheet $Sheet -Button $PSBTN_NEXT
+    [void](Wait-ForPageControl -Sheet $Sheet -CtrlId $IDC_S2_MOTD)
+    Press-WizardButton -Sheet $Sheet -Button $PSBTN_NEXT
+    return Wait-ForPageControl -Sheet $Sheet -CtrlId $IDC_S3_PATH
+}
+
+<#  Types a folder on scene 3 and takes one of its routes, once the folder has been looked at. #>
+function Enter-Route([IntPtr]$Page, [string]$Folder, [int]$Route) {
+    Set-CtrlText -Dialog $Page -CtrlId $IDC_S3_PATH -Value $Folder
+    Invoke-EditChanged -Dialog $Page -CtrlId $IDC_S3_PATH
+    Start-Sleep -Milliseconds 900
+    Invoke-Button -Dialog $Page -CtrlId $Route
+}
+
+<#  Scene 4 once its catalogue is in the tree; the page. #>
+function Wait-ForCatalogue([IntPtr]$Sheet) {
+    $p = Wait-ForPageControl -Sheet $Sheet -CtrlId $IDC_S4_TREE -TimeoutMs 20000
+    $deadline = (Get-Date).AddSeconds(20)
+    do {
+        Start-Sleep -Milliseconds 300
+    } while ((Get-CtrlText $p $IDC_S4_STATUS) -cne $S['IDS_S4_READY'] -and (Get-Date) -lt $deadline)
+    return $p
 }
 
 <#  The catalogue, filed the way the operator files it: the folders ARE the
@@ -1107,12 +1143,39 @@ try {
         $p7 = Wait-ForPageControl -Sheet $h8 -CtrlId $IDC_S7_RESULT -TimeoutMs 40000
         Assert-That 'a new selection runs a transfer of its own' `
         ($seen8.Voices -gt $before) "voices asked for: $before before, $($seen8.Voices) after"
-        $result8 = if ($p7 -ne [IntPtr]::Zero) { Get-CtrlText $p7 $IDC_S7_RESULT } else { '' }        Assert-That 'and when it brings nothing, the run ends at the summary' `
+        $result8 = if ($p7 -ne [IntPtr]::Zero) { Get-CtrlText $p7 $IDC_S7_RESULT } else { '' }
+        Assert-That 'and when it brings nothing, the run ends at the summary' `
         ($result8.Contains($S['IDS_S7_NONE_DOWNLOADED'])) "result was [$result8]"
     } finally {
         $standIn8.Close()
         $relay8.Stop(); $relay8.Dispose()
     }
+
+    # ---------------------------------------------------------------
+    # Ninth pass — going back
+    # ---------------------------------------------------------------
+    Write-Host "`n-- ninth pass: Back from the questions, then Download again --"
+    $proc.Kill(); $proc.WaitForExit(5000) | Out-Null
+    $gameFolder9 = New-GameFolder 'game9'
+    $proc = (Start-Installer -ExePath $ExePath -ExtraArgs @('--server', "http://127.0.0.1:$port")).Process
+    $sheet9 = Wait-ForDialog -OwnerPid $proc.Id
+    if (-not $sheet9) { throw 'no wizard on the ninth pass' }
+    $h9 = $sheet9.Handle
+    Enter-Route -Page (Open-FolderScene $h9) -Folder $gameFolder9 -Route $IDC_S3_DOWNLOAD
+    $p4 = Wait-ForCatalogue $h9
+    [void](Invoke-TreeCheckRoots -Dialog $p4 -CtrlId $IDC_S4_TREE)
+    Press-WizardButton -Sheet $h9 -Button $PSBTN_NEXT
+    $p5 = Wait-ForPageControl -Sheet $h9 -CtrlId $IDC_S5_LANG -TimeoutMs 40000
+    if ($p5 -eq [IntPtr]::Zero) { throw 'scene 5 never appeared on the ninth pass' }
+    Assert-That 'Cancel is offered on the questions after a transfer' `
+    (Test-WizardButtonEnabled -Sheet $h9 -ButtonId $IDCANCEL)
+    Press-WizardButton -Sheet $h9 -Button $PSBTN_BACK
+    $p4 = Wait-ForPageControl -Sheet $h9 -CtrlId $IDC_S4_TREE
+    Assert-That 'Back from the questions returns to the tree' ($p4 -ne [IntPtr]::Zero)
+    Press-WizardButton -Sheet $h9 -Button $PSBTN_NEXT
+    $p5 = Wait-ForPageControl -Sheet $h9 -CtrlId $IDC_S5_LANG -TimeoutMs 10000
+    Assert-That 'and Download reaches the questions again' ($p5 -ne [IntPtr]::Zero) `
+        'stuck on the download page, with every button disabled'
 } finally {
     if ($proc -and -not $proc.HasExited) { $proc.Kill(); $proc.WaitForExit(2000) | Out-Null }
     if ($srvProc -and -not $srvProc.HasExited) { Stop-Process -Id $srvProc.Id -Force -ErrorAction SilentlyContinue }
