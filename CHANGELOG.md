@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026/12/28 — dependencies: the breaking releases
+
+`rand` 0.10, `sha2` 0.11, `tower-http` 0.7, `reqwest` 0.13, `windows-sys`
+0.101, `miniz_oxide` 0.9 and `embed-resource` 3, which the update below left
+out. Every direct dependency is now at its newest release. The installer
+stays at 632 kB.
+
+- `token mint` reports an error when Windows or Linux cannot supply random
+  bytes. It used to panic.
+- The installer's build fails when it finds no resource compiler. It used to
+  carry on and produce an `.exe` without its dialogs.
+- The installer now imports `combase.dll`, part of Windows since version 8,
+  and `Test-BinarySize.ps1` accepts it.
+
 ## 2026/12/28 — dependencies: Rust 1.100.1 and compatible crate updates
 
 The compiler goes from 1.98.1 to 1.100.1; 1.101.0 has no Docker image yet.

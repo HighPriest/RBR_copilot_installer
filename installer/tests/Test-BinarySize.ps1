@@ -88,7 +88,7 @@ try {
 
     # Windows' own DLLs, and the Universal CRT that ships with Windows 10 and later.
     $foreign = @(Get-ImportedDll $exe | Where-Object {
-            $_ -notmatch '^(kernel32|user32|gdi32|shell32|comctl32|ntdll|ole32|advapi32|winhttp)\.dll$' -and
+            $_ -notmatch '^(kernel32|user32|gdi32|shell32|comctl32|ntdll|ole32|combase|advapi32|winhttp)\.dll$' -and
             $_ -notmatch '^api-ms-win-'
         })
     if ($foreign.Count -gt 0) {

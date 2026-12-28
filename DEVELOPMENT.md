@@ -86,10 +86,8 @@ rust-docs-mcp doctor
 Then run `claude` in the repository and approve the server when it asks.
 
 - **Name the version** in a question. Without one the server answers for the
-  newest release, which for `windows-sys` is far from the one used here.
-- **`windows-sys` 0.59.0 has to be built once.** docs.rs has no data for it,
-  so ask Claude Code to cache it with `cache_crate`. That needs a nightly
-  toolchain (`rustup toolchain install nightly`) and about 320 MB of disk.
+  newest release, which may not be the one pinned here.
+- **`windows-sys` takes about 370 MB of disk** in the cache.
   `RUST_DOCS_MCP_CACHE_DIR` moves the cache.
 
 ## 3. Building
