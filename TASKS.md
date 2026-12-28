@@ -137,7 +137,7 @@ From the design review's period 2. `DESIGN-REVIEW.md` says where to read a
 resolved finding.
 
 - [ ] Sign the `.exe` with Authenticode in CD and publish its SHA-256 (O2)
-- [ ] Pin the toolchain and the base images by digest (O2)
+- [x] Pin the toolchain and the base images by digest (O2)
 - [x] Publish a versioned server artifact rather than a branch tip (O2)
 - [x] Bind Caddy's plain-HTTP block to loopback, or remove it (O2)
   - [x] Kept, with its condition written in the snippet: it is private only

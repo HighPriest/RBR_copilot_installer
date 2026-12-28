@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026/12/28 — builds: every input has a fixed version (CR-06)
+
+Builds used the newest stable Rust, moving base-image tags, Actions by major
+version, and a script piped from the network, so a release could change with
+no commit here. The compiler is now fixed in `rust-toolchain.toml`, images by
+digest, Actions by commit, and the tools CI downloads by SHA-256.
+`.github/update-pins.sh` refreshes them (`DEVELOPMENT.md` §6.1).
+
+For developers: rustup installs Rust 1.98.1 on the first `cargo` command.
+
 ## 2026/12/28 — dependencies: security updates (CR-17)
 
 `serde_json`, `url`, `webpki-roots`, `rustix`, `tokio` and a few yanked

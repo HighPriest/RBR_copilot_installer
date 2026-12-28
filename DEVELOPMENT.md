@@ -25,8 +25,9 @@ Practical consequence: two `target/` directories, and two places to run
 
 ### 2.1 Windows (installer work)
 
-1. **Rust** — <https://rustup.rs> → `rustup-init.exe`, accept the defaults
-   (`stable-x86_64-pc-windows-msvc`).
+1. **Rust** — <https://rustup.rs> → `rustup-init.exe`, accept the defaults.
+   `rust-toolchain.toml` names the compiler version, and rustup installs it on
+   the first `cargo` command here.
 2. **MSVC build tools** — rustup offers to install them; otherwise
    *Visual Studio Build Tools* with the "Desktop development with C++"
    workload. Needed for `link.exe` and for the resource compiler that
@@ -309,6 +310,23 @@ Merging into `master` publishes nothing; tagging does.
 Deploying the **server** is a separate thing and lives in
 `deploy/README.md`: a Podman Quadlet that builds straight from git, plus a
 Caddy site block for TLS.
+
+### 6.1 Updating the pinned tools
+
+Everything a build downloads has a fixed version, so nothing changes without
+a commit: the compiler, the base images, the GitHub Actions, and the tools CI
+fetches. Update them together, every few months or for a security fix:
+
+1. Change the versions you want: the compiler in `rust-toolchain.toml` and in
+   the `rust:` tag of `deploy/Containerfile` (CI fails if they differ), and
+   `*_VERSION` in `.github/workflows/`.
+2. Run `.github/update-pins.sh`. It rewrites every commit, digest and
+   checksum to match, and takes the newest Actions within their major.
+3. Run `cargo update` and `cargo audit` in the root and in `installer/`.
+   Versions fixed with `=` in a `Cargo.toml` are changed by hand.
+4. Run the checks in §4 and commit it all as one change.
+
+The Debian base image gets its security fixes only this way.
 
 ## 7. Conventions
 

@@ -10,7 +10,8 @@
 # The installer is not built here: it is Windows-only and excluded from the
 # workspace on purpose (root CLAUDE.md).
 
-FROM docker.io/library/rust:1-slim-bookworm AS builder
+# Both images are pinned by digest; the compiler is rust-toolchain.toml's.
+FROM docker.io/library/rust:1.98.1-slim-bookworm@sha256:ff521445a372125ed4f76e1453a1f8098f2d05332d1601d30db1c1f62757e730 AS builder
 
 # libsql compiles bundled SQLite, so a C toolchain is required. No OpenSSL:
 # the server speaks plain HTTP and Caddy terminates TLS (server/CLAUDE.md).
@@ -39,7 +40,7 @@ RUN cargo build --release --locked -p pacenotes-server \
  && strip target/release/pacenotes-server
 
 
-FROM docker.io/library/debian:bookworm-slim
+FROM docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 # ca-certificates: only needed if --db-url ever points at remote Turso.
 # curl: the container healthcheck (HealthCmd in the quadlet) uses it.

@@ -36,7 +36,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-03 | Medium | Nothing backs up `auth.db` or the packages | Read, open as S9 in `TASKS.md` | Fixed here; schedule is in the VPS repository |
 | CR-04 | Medium | The server container has no hardening | Read | Fixed; CI to confirm, then copy to the host |
 | CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Fixed; copy the unit after the next release |
-| CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Open |
+| CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Fixed; CI to confirm |
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
 | CR-08 | Low | Conflict reports are never deleted | Read | Open |
 | CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
@@ -309,3 +309,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | lead | The rest of the installer is read: CR-12 to CR-16 came from it. zip, i18n, elevation, the workers and the UI wrappers gave nothing else |
 | 2026-12-28 | lead | `Test-WizardDownload.ps1`: seven copies of the walk to scene 3 and three stand-in servers became one helper each; same 151 checks. What is left needs the wizard: the ledger, cache and restore rules behind it have their own tests in `cargo test` |
 | 2026-12-28 | CR-17 | Patch updates taken in both workspaces. `libsql` 0.10.0 tried and left: same old TLS stack |
+| 2026-12-28 | CR-06 | Pinned, with one script that refreshes the pins. The nightly-only clippy failures of the baseline are gone with it |

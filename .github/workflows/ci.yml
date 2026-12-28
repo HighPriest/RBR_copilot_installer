@@ -31,18 +31,23 @@ jobs:
   # point of view of a push: ci.yml went unrun for weeks over one unquoted
   # colon in a job name. actionlint catches that, bad `${{ }}` expressions,
   # unknown `needs:` targets, and (with the runner's shellcheck) the shell
-  # inside `run:` blocks. Pinned to a release tag, script and binary both.
+  # inside `run:` blocks.
   workflows:
     name: workflow files (actionlint)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      ACTIONLINT_VERSION: v1.7.7
+      ACTIONLINT_SHA256: 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: actionlint
         shell: bash
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          curl -fsSL -o actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION#v}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  actionlint.tar.gz" | sha256sum --check
+          tar -xzf actionlint.tar.gz actionlint
           ./actionlint -color
 
   deploy:
@@ -50,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       # Stubs podman and systemctl, so a rollback is exercised without a host.
       - name: pacenotes-update rolls back
@@ -62,7 +67,7 @@ jobs:
     # Compiles the server from nothing inside the image build.
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Build it, run it, use it
         run: deploy/test-container.sh
@@ -76,14 +81,12 @@ jobs:
     env:
       RUSTFLAGS: -D warnings
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
+      - name: Setup Rust (rust-toolchain.toml)
+        run: rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Format check
         run: cargo fmt --all -- --check
@@ -96,6 +99,12 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --locked
+
+      - name: The server image is built by the pinned compiler
+        shell: bash
+        run: |
+          channel="$(sed -nE 's/^channel = "(.+)"$/\1/p' rust-toolchain.toml)"
+          grep -q "^FROM docker.io/library/rust:$channel-" deploy/Containerfile
 
       # The server image is built only when a release is tagged, from just
       # what deploy/Containerfile copies. v/2.0.1 failed there, after every
@@ -122,18 +131,15 @@ jobs:
       run:
         working-directory: installer
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-          components: rustfmt, clippy
+      - name: Setup Rust (rust-toolchain.toml)
+        run: rustup toolchain install
 
       # Both workspaces: Test-HttpClient.ps1 builds `pacenotes-server` into the
       # repository root's target/, and without it every run rebuilt libsql and
       # the rest of the server from scratch on the slowest runner.
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             installer

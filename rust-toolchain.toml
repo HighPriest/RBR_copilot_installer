@@ -1,0 +1,6 @@
+# The one compiler for every build here: rustup installs it on first use.
+# Changing it means the base image in deploy/Containerfile too
+# (DEVELOPMENT.md, "Updating the pinned tools").
+[toolchain]
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]
