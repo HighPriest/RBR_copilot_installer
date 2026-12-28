@@ -11,7 +11,11 @@ fn main() {
     // First, since the .rc includes the version header it writes.
     release_version::export_release_version();
     // Dialogs, string tables, manifest and version info; a no-op off the MSVC target.
-    embed_resource::compile("res/installer.rc", embed_resource::NONE);
+    if let Err(e) =
+        embed_resource::compile("res/installer.rc", embed_resource::NONE).manifest_required()
+    {
+        panic!("res/installer.rc holds the wizard's dialogs and was not built: {e}");
+    }
     println!("cargo:rerun-if-changed=res/installer.rc");
     println!("cargo:rerun-if-changed=res/app.manifest");
     // The .rc only names the icon, so without this a new icon leaves the old one in the binary.

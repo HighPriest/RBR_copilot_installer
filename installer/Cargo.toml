@@ -14,7 +14,7 @@ edition = "2021"
 pacenotes-shared = { path = "../shared" }
 serde = { version = "=1.0.230", features = ["std", "derive"], default-features = false }
 serde_json = { version = "=1.0.157", default-features = false, features = ["std"] }
-miniz_oxide = "=0.8.9"        # inflate for zip extraction (~40 kB)
+miniz_oxide = "=0.9.1"        # inflate for zip extraction (~40 kB)
 # windows-sys is lighter than the `windows` crate (no COM metadata bloat).
 windows-sys = { version = "=0.59.0", features = [
   "Win32_Foundation",
@@ -38,7 +38,7 @@ windows-sys = { version = "=0.59.0", features = [
 ] }
 
 [build-dependencies]
-embed-resource = "=2.5.2"     # compiles res/installer.rc (dialogs, manifest, icon)
+embed-resource = "=3.0.12"    # compiles res/installer.rc (dialogs, manifest, icon)
 # No toml crate even here: build/schema_table.rs reads schemas/*.toml strictly itself.
 
 [profile.release]
