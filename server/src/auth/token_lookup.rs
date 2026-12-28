@@ -1,9 +1,5 @@
 /// The credential with this hash and all its grants, in one query; `None`
 /// when no such credential exists.
-///
-/// Decodes fail-closed, since defaulting `revoked` or `expires_at` after a
-/// schema drift would turn a dead key live; raw values are read because libsql
-/// 0.6's typed `row.get` panics on a type mismatch.
 pub async fn load_token(
     connection: &libsql::Connection,
     token_hash: &str,
@@ -25,53 +21,25 @@ pub async fn load_token(
         .await
         .map_err(|e| anyhow::anyhow!("reading credential row: {e}"))?
     {
-        let column = |index: i32| {
-            row.get_value(index)
-                .map_err(|e| anyhow::anyhow!("reading credential column {index}: {e}"))
-        };
         if loaded.is_none() {
             loaded = Some(crate::auth::TokenRow {
-                token_hash: text(column(0)?, "token_hash")?,
-                label: optional_text(column(1)?, "label")?,
-                expires_at: optional_integer(column(2)?, "expires_at")?,
-                revoked: integer(column(3)?, "revoked")? != 0,
+                token_hash: crate::auth::credential_column::text(&row, 0, "token_hash")?,
+                label: crate::auth::credential_column::optional_text(&row, 1, "label")?,
+                expires_at: crate::auth::credential_column::optional_integer(
+                    &row,
+                    2,
+                    "expires_at",
+                )?,
+                revoked: crate::auth::credential_column::integer(&row, 3, "revoked")? != 0,
                 grants: Vec::new(),
             });
         }
-        let directory = optional_text(column(4)?, "grant")?;
+        let directory = crate::auth::credential_column::optional_text(&row, 4, "grant")?;
         if let (Some(token), Some(directory)) = (loaded.as_mut(), directory) {
             token.grants.push(directory);
         }
     }
     Ok(loaded)
-}
-
-fn integer(value: libsql::Value, column: &str) -> anyhow::Result<i64> {
-    match value {
-        libsql::Value::Integer(integer) => Ok(integer),
-        other => anyhow::bail!("credential {column}: expected an integer, found {other:?}"),
-    }
-}
-
-fn optional_integer(value: libsql::Value, column: &str) -> anyhow::Result<Option<i64>> {
-    match value {
-        libsql::Value::Null => Ok(None),
-        other => integer(other, column).map(Some),
-    }
-}
-
-fn text(value: libsql::Value, column: &str) -> anyhow::Result<String> {
-    match value {
-        libsql::Value::Text(text) => Ok(text),
-        other => anyhow::bail!("credential {column}: expected text, found {other:?}"),
-    }
-}
-
-fn optional_text(value: libsql::Value, column: &str) -> anyhow::Result<Option<String>> {
-    match value {
-        libsql::Value::Null => Ok(None),
-        other => text(other, column).map(Some),
-    }
 }
 
 #[cfg(test)]

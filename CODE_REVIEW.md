@@ -39,7 +39,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Fixed; CI to confirm |
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
 | CR-08 | Low | Conflict reports are never deleted | Read | Fixed |
-| CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
+| CR-09 | Medium | Minting a key is not atomic, and admin commands decode rows less strictly than login | Reproduced | Fixed |
 | CR-10 | High | A connection lost during a deploy leaves `:current` on an unchecked image | Reproduced | Fixed; to confirm on a host |
 | CR-11 | Medium | `pacenotes-update` reports success when the unit runs a different image | Reproduced | Fixed; to confirm on a host |
 | CR-12 | High | Going back from the questions and downloading again locks the wizard | Reproduced | Fixed |
@@ -163,6 +163,8 @@ last 30 days.
   because a bad `revoked` value then reads as "not revoked" and the typed call can panic.
 - `resolve_hash` passes its input to `LIKE`, so `%`, `_` or an empty string match as wildcards. With a
   single stored key, `token revoke %` revokes it. Require hex characters and a minimum length.
+- Found while fixing it: a raw `pcn_…` key skipped the lookup, so `token revoke` with a mistyped key
+  printed "revoked" and changed nothing.
 
 ### CR-10: a lost connection leaves an unchecked image
 
@@ -311,3 +313,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-17 | Patch updates taken in both workspaces. `libsql` 0.10.0 tried and left: same old TLS stack |
 | 2026-12-28 | CR-06 | Pinned, with one script that refreshes the pins. The nightly-only clippy failures of the baseline are gone with it |
 | 2026-12-28 | CR-08 | Deleted after a successful publish. A longer history has to be copied elsewhere, as `deploy/README.md` now says |
+| 2026-12-28 | CR-09 | All reproduced with tests. Raised to Medium: revoking a mistyped raw key reported success |

@@ -3,6 +3,7 @@
 
 mod access_decision;
 mod bearer_header;
+pub(crate) mod credential_column;
 mod token_lookup;
 mod token_secret;
 

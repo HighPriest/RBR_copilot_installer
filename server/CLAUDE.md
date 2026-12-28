@@ -160,7 +160,8 @@ literal on-disk level: `./data/<game>/packages/<directory>/<name>.zip`.
   (repeatable --grant; a token with zero grants is valid but sees only public)
 - `pacenotes-server token grant <token-or-hash> <directory>`
 - `pacenotes-server token ungrant <token-or-hash> <directory>`
-- `pacenotes-server token revoke <token-or-hash>`
+- `pacenotes-server token revoke <token-or-hash>` (these three fail on a key
+  that is not stored; a hash may be shortened to 8 characters)
 - `pacenotes-server token list` (shows label, grants, expiry, revoked)
 - `pacenotes-server token backup <file>`: a consistent copy of the auth
   database (`VACUUM INTO` a temp file, then rename), safe beside a running

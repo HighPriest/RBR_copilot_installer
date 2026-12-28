@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026/12/28 — server: `token` commands fail instead of guessing (CR-09)
+
+- `token revoke`, `grant` and `ungrant` with a raw `pcn_…` key that is not
+  stored reported success. A mistyped leaked key looked revoked and stayed
+  live. They now fail, without repeating the key.
+- They took `%`, `_` or nothing at all as a wildcard; with one key stored,
+  `token revoke %` revoked it. A hash is now at least 8 hexadecimal
+  characters. `token list` prints 12.
+- `token mint` stores the key and its grants together or not at all.
+- `token list` stops on a damaged row instead of crashing or listing a
+  revoked key as live.
+
 ## 2026/12/28 — server: old conflict reports are deleted (CR-08)
 
 The report endpoint takes no key, and nothing removed what it stored: at the

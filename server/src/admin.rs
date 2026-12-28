@@ -24,21 +24,34 @@ pub fn short_hash(token_hash: &str) -> &str {
 }
 
 const SHORT_HASH_LENGTH: usize = 12;
+const SHORTEST_REFERENCE: usize = 8;
 const SECONDS_PER_DAY: i64 = 86_400;
 
-/// A raw `pcn_…` token, a full hash, or a prefix of one that matches exactly one credential.
+/// The stored credential named by a raw `pcn_…` token, a full hash, or a prefix
+/// of one that matches exactly one credential.
 pub async fn resolve_hash(
     connection: &libsql::Connection,
     token_or_hash: &str,
 ) -> anyhow::Result<String> {
-    if token_or_hash.starts_with(crate::auth::TOKEN_PREFIX) {
-        return Ok(crate::auth::hash_token(token_or_hash));
-    }
+    let hash = if token_or_hash.starts_with(crate::auth::TOKEN_PREFIX) {
+        crate::auth::hash_token(token_or_hash)
+    } else {
+        token_or_hash.to_ascii_lowercase()
+    };
+    // LIKE would take `%` and `_` as wildcards, and an empty prefix matches every key.
+    let is_hash = hash.len() >= SHORTEST_REFERENCE && hash.bytes().all(|b| b.is_ascii_hexdigit());
+    anyhow::ensure!(
+        is_hash,
+        // Not repeated back: it may be a raw key pasted without its prefix.
+        "that is neither a {}… key nor at least {SHORTEST_REFERENCE} hexadecimal characters \
+         of a hash; `token list` shows the hashes",
+        crate::auth::TOKEN_PREFIX
+    );
 
     let mut rows = connection
         .query(
             "SELECT token_hash FROM tokens WHERE token_hash LIKE ?1 || '%'",
-            libsql::params![token_or_hash],
+            libsql::params![hash.clone()],
         )
         .await
         .map_err(|e| anyhow::anyhow!("looking up credential: {e}"))?;
@@ -49,16 +62,16 @@ pub async fn resolve_hash(
         .await
         .map_err(|e| anyhow::anyhow!("reading credential row: {e}"))?
     {
-        matches.push(row.get::<String>(0).unwrap_or_default());
+        matches.push(crate::auth::credential_column::text(&row, 0, "token_hash")?);
     }
     match matches.len() {
-        0 => anyhow::bail!("no credential matches {token_or_hash:?}"),
+        0 => anyhow::bail!("no credential matches {hash:?}"),
         1 => Ok(matches.remove(0)),
-        count => anyhow::bail!("{token_or_hash:?} matches {count} credentials — use the full hash"),
+        count => anyhow::bail!("{hash:?} matches {count} credentials — use the full hash"),
     }
 }
 
-/// Stores the hash and grants and returns the raw token, which nothing keeps.
+/// Stores the hash and grants, all or nothing, and returns the raw token, which nothing keeps.
 pub async fn mint(
     connection: &libsql::Connection,
     label: Option<&str>,
@@ -74,7 +87,12 @@ pub async fn mint(
     let created_at = crate::auth::now();
     let expires_at = expires_days.map(|days| created_at + days * SECONDS_PER_DAY);
 
-    connection
+    // Dropped without a commit, it rolls back.
+    let transaction = connection
+        .transaction()
+        .await
+        .map_err(|e| anyhow::anyhow!("storing credential: {e}"))?;
+    transaction
         .execute(
             "INSERT INTO tokens (token_hash, label, created_at, expires_at, revoked)
              VALUES (?1, ?2, ?3, ?4, 0)",
@@ -84,8 +102,12 @@ pub async fn mint(
         .map_err(|e| anyhow::anyhow!("storing credential: {e}"))?;
 
     for directory in grants {
-        insert_grant(connection, &hash, directory).await?;
+        insert_grant(&transaction, &hash, directory).await?;
     }
+    transaction
+        .commit()
+        .await
+        .map_err(|e| anyhow::anyhow!("storing credential: {e}"))?;
     Ok(token)
 }
 
@@ -153,23 +175,26 @@ pub async fn list(connection: &libsql::Connection) -> anyhow::Result<Vec<Credent
         .await
         .map_err(|e| anyhow::anyhow!("reading credential row: {e}"))?
     {
-        let token_hash = row.get::<String>(0).unwrap_or_default();
+        let token_hash = crate::auth::credential_column::text(&row, 0, "token_hash")?;
         let is_new_credential = credentials
             .last()
             .is_none_or(|credential| credential.token_hash != token_hash);
         if is_new_credential {
             credentials.push(Credential {
                 token_hash,
-                label: row.get::<Option<String>>(1).unwrap_or_default(),
-                created_at: row.get::<i64>(2).unwrap_or_default(),
-                expires_at: row.get::<Option<i64>>(3).unwrap_or_default(),
-                revoked: row.get::<i64>(4).unwrap_or_default() != 0,
+                label: crate::auth::credential_column::optional_text(&row, 1, "label")?,
+                created_at: crate::auth::credential_column::integer(&row, 2, "created_at")?,
+                expires_at: crate::auth::credential_column::optional_integer(
+                    &row,
+                    3,
+                    "expires_at",
+                )?,
+                revoked: crate::auth::credential_column::integer(&row, 4, "revoked")? != 0,
                 grants: Vec::new(),
             });
         }
-        if let (Some(credential), Ok(Some(directory))) =
-            (credentials.last_mut(), row.get::<Option<String>>(5))
-        {
+        let directory = crate::auth::credential_column::optional_text(&row, 5, "grant")?;
+        if let (Some(credential), Some(directory)) = (credentials.last_mut(), directory) {
             credential.grants.push(directory);
         }
     }
@@ -326,13 +351,77 @@ mod tests {
             .to_string();
         assert!(error.contains("no credential matches"), "{error}");
 
-        super::mint(&connection, None, &[], None).await.unwrap();
-        super::mint(&connection, None, &[], None).await.unwrap();
-        let prefix_of_every_hash = "";
-        let error = super::resolve_hash(&connection, prefix_of_every_hash)
+        connection
+            .execute_batch(
+                "INSERT INTO tokens (token_hash, created_at) VALUES ('deadbeef01', 1);
+                 INSERT INTO tokens (token_hash, created_at) VALUES ('deadbeef02', 1);",
+            )
+            .await
+            .unwrap();
+        let error = super::resolve_hash(&connection, "deadbeef")
             .await
             .unwrap_err()
             .to_string();
         assert!(error.contains("use the full hash"), "{error}");
+    }
+
+    /// It used to report success, so a mistyped leaked key looked revoked.
+    #[tokio::test]
+    async fn revoking_an_unknown_raw_key_is_an_error_that_does_not_repeat_it() {
+        let connection = open_database().await;
+        let never_stored = crate::auth::mint_token();
+        let error = super::revoke(&connection, &never_stored)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no credential matches"), "{error}");
+        assert!(!error.contains(&never_stored), "{error}");
+    }
+
+    /// An operator who mistypes a reference must not revoke someone's key.
+    #[tokio::test]
+    async fn a_reference_that_is_not_a_hash_matches_nothing() {
+        let connection = open_database().await;
+        super::mint(&connection, None, &[], None).await.unwrap();
+        let of_a_real_hash = super::list(&connection).await.unwrap()[0].token_hash[..7].to_string();
+        for reference in ["", "%", "____________", "%%%%%%%%%%%%", &of_a_real_hash] {
+            let error = super::revoke(&connection, reference)
+                .await
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains("hexadecimal"), "{reference:?}: {error}");
+        }
+        assert!(!super::list(&connection).await.unwrap()[0].revoked);
+    }
+
+    /// A key whose grants failed would be stored, live, and known to nobody.
+    #[tokio::test]
+    async fn a_mint_that_fails_partway_stores_nothing() {
+        let connection = open_database().await;
+        connection
+            .execute_batch(
+                "CREATE TRIGGER refuse BEFORE INSERT ON grants WHEN NEW.directory = 'second'
+                 BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+            )
+            .await
+            .unwrap();
+        let grants = ["first".to_string(), "second".to_string()];
+        assert!(super::mint(&connection, None, &grants, None).await.is_err());
+        assert!(super::list(&connection).await.unwrap().is_empty());
+    }
+
+    /// Read as a default, a damaged `revoked` would list a dead key as live.
+    #[tokio::test]
+    async fn an_undecodable_row_fails_the_listing() {
+        let connection = open_database().await;
+        connection
+            .execute(
+                "INSERT INTO tokens (token_hash, created_at, revoked) VALUES ('h', 1, 'yes')",
+                (),
+            )
+            .await
+            .unwrap();
+        let error = super::list(&connection).await.unwrap_err().to_string();
+        assert!(error.contains("revoked"), "{error}");
     }
 }
