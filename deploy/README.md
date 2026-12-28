@@ -395,7 +395,8 @@ so these reports exist to reach you:
 - They land in `~/pacenotes/data/reports/conflicts-YYYY-MM-DD.jsonl`, one
   JSON line each.
 - `manifest gen` summarises the last 30 days as warnings, one per pair of
-  packages, so you see them at the moment you publish.
+  packages, so you see them at the moment you publish. It then deletes the
+  older files; copy them elsewhere first if you want a longer history.
 
 **What a report contains**, if a user asks: the game, the installer's
 version, and for each shared file the file's path inside the game folder and
@@ -496,8 +497,8 @@ restart never changes the version.
 ### Back up and restore
 
 Three things have no other copy: `auth.db`, the package zips with their
-sidecars, and the message-of-the-day texts. `reports/` is worth keeping but
-not needed, and `manifest.json` is regenerated at every start.
+sidecars, and the message-of-the-day texts. `reports/` holds
+only the last 30 days and is not needed, and `manifest.json` is regenerated at every start.
 
 Never copy `auth.db` itself while the server runs: recent keys may still be
 in `auth.db-wal` beside it. Write a consistent copy first, then back up the

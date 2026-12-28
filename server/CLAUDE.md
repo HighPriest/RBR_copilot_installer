@@ -149,7 +149,8 @@ literal on-disk level: `./data/<game>/packages/<directory>/<name>.zip`.
   `received_at`, never the client's address. `--trusted-proxy`
   (`PACENOTES_TRUSTED_PROXIES`) decides whose `X-Forwarded-For` counts.
   Requires serving with `into_make_service_with_connect_info::<SocketAddr>()`.
-  `manifest gen` turns the last 30 days of reports into per-pair warnings.
+  `manifest gen` turns the last 30 days of reports into per-pair warnings
+  and deletes older files.
 - (v2, not now) POST /admin/* — credential management is a CLI subcommand
 
 ## CLI (clap)

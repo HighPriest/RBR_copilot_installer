@@ -29,15 +29,20 @@ pub fn overlap_warnings(reports_dir: &std::path::Path, now: i64) -> Vec<String> 
         .collect()
 }
 
+/// The first day the summary covers, as its file's name.
+pub fn oldest_file_read(now: i64) -> String {
+    super::file_name(now - SUMMARY_DAYS * 86_400)
+}
+
 fn recent_records(reports_dir: &std::path::Path, now: i64) -> Vec<super::Record> {
     let Ok(entries) = std::fs::read_dir(reports_dir) else {
         return Vec::new();
     };
-    let oldest = super::file_name(now - SUMMARY_DAYS * 86_400);
+    let oldest = oldest_file_read(now);
     let mut records = Vec::new();
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with("conflicts-") || !name.ends_with(".jsonl") || name < oldest {
+        if !super::is_report_file(&name) || name < oldest {
             continue;
         }
         let Ok(text) = std::fs::read_to_string(entry.path()) else {

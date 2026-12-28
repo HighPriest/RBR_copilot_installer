@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026/12/28 — server: old conflict reports are deleted (CR-08)
+
+The report endpoint takes no key, and nothing removed what it stored: at the
+rate limit, up to 112 MiB a day, for good. `manifest gen` reads the last 30
+days, and now deletes the files older than that once it has published, which
+is also at every container start. Only `conflicts-<date>.jsonl` files are
+touched.
+
 ## 2026/12/28 — builds: every input has a fixed version (CR-06)
 
 Builds used the newest stable Rust, moving base-image tags, Actions by major

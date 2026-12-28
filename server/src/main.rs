@@ -393,6 +393,16 @@ fn generate_manifest(
         eprintln!("warning: dropping {loss} (--accept-metadata-loss)");
     }
     let path = pacenotes_server::store::write_manifest(data, manifest)?;
+    let old_reports = pacenotes_server::reports::delete_old_reports(
+        &data.join(pacenotes_server::store::REPORTS_DIR),
+        pacenotes_server::auth::now(),
+    );
+    if old_reports > 0 {
+        println!(
+            "deleted {old_reports} day(s) of conflict reports older than {} days",
+            pacenotes_server::reports::SUMMARY_DAYS
+        );
+    }
 
     for package in &manifest.packages {
         println!(

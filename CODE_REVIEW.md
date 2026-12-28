@@ -38,7 +38,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-05 | Medium | The updater's health check cannot see a server with nothing to serve | Read, `DESIGN-REVIEW.md` S6 | Fixed; copy the unit after the next release |
 | CR-06 | Medium | Build inputs float | Read, open as O2 in `TASKS.md` | Fixed; CI to confirm |
 | CR-07 | Low | Documents contradict the code or each other | Read | Fixed |
-| CR-08 | Low | Conflict reports are never deleted | Read | Open |
+| CR-08 | Low | Conflict reports are never deleted | Read | Fixed |
 | CR-09 | Low | Minting a key is not atomic, and admin commands decode rows less strictly than login | Read | Open |
 | CR-10 | High | A connection lost during a deploy leaves `:current` on an unchecked image | Reproduced | Fixed; to confirm on a host |
 | CR-11 | Medium | `pacenotes-update` reports success when the unit runs a different image | Reproduced | Fixed; to confirm on a host |
@@ -310,3 +310,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | lead | `Test-WizardDownload.ps1`: seven copies of the walk to scene 3 and three stand-in servers became one helper each; same 151 checks. What is left needs the wizard: the ledger, cache and restore rules behind it have their own tests in `cargo test` |
 | 2026-12-28 | CR-17 | Patch updates taken in both workspaces. `libsql` 0.10.0 tried and left: same old TLS stack |
 | 2026-12-28 | CR-06 | Pinned, with one script that refreshes the pins. The nightly-only clippy failures of the baseline are gone with it |
+| 2026-12-28 | CR-08 | Deleted after a successful publish. A longer history has to be copied elsewhere, as `deploy/README.md` now says |

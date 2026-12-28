@@ -20,6 +20,19 @@ pub fn file_name(unix: i64) -> String {
     format!("conflicts-{year:04}-{month:02}-{day:02}.jsonl")
 }
 
+/// Whether `name` has the shape `file_name` gives.
+pub fn is_report_file(name: &str) -> bool {
+    let date = name
+        .strip_prefix("conflicts-")
+        .and_then(|rest| rest.strip_suffix(".jsonl"));
+    date.is_some_and(|date| {
+        date.len() == "YYYY-MM-DD".len()
+            && date
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || byte == b'-')
+    })
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
