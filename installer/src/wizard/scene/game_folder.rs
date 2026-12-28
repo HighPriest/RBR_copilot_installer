@@ -134,6 +134,15 @@ unsafe fn show_carried_folder(dialog: HWND) {
     }
 }
 
+/// Looks at a folder typed less than the debounce ago, which a route taken at
+/// once would otherwise miss, using the previous folder instead.
+pub(super) unsafe fn settle_typed_folder(dialog: HWND) {
+    let pending = wm::KillTimer(dialog, TIMER_DETECT) != 0;
+    if pending {
+        redetect(dialog, false);
+    }
+}
+
 /// Keeps the previous game while the folder still holds it, else takes the first match.
 unsafe fn redetect(dialog: HWND, complain_if_none: bool) {
     let folder = crate::ui::get_text(dialog, crate::wizard::control_ids::IDC_S3_PATH);

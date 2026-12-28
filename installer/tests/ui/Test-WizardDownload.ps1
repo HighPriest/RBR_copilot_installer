@@ -1189,6 +1189,16 @@ try {
     Assert-That 'the previous folder''s ticks are not carried over' `
     ($images9.Count -eq 4 -and @($images9 | Where-Object { $_ -ne 1 }).Count -eq 0) `
         "root state images: $($images9 -join ', ')"
+
+    Press-WizardButton -Sheet $h9 -Button $PSBTN_BACK
+    $p3 = Wait-ForPageControl -Sheet $h9 -CtrlId $IDC_S3_PATH
+    $quick = New-GameFolder 'game9-quick'
+    Set-CtrlText -Dialog $p3 -CtrlId $IDC_S3_PATH -Value $quick
+    Invoke-EditChanged -Dialog $p3 -CtrlId $IDC_S3_PATH
+    Invoke-Button -Dialog $p3 -CtrlId $IDC_S3_DOWNLOAD
+    [void](Wait-ForCatalogue $h9)
+    Assert-That 'a route taken right after typing uses the folder that was typed' `
+    (Test-Path (Join-Path $quick '.pacenotes\logs')) 'the run log went to the previous folder'
 } finally {
     if ($proc -and -not $proc.HasExited) { $proc.Kill(); $proc.WaitForExit(2000) | Out-Null }
     if ($srvProc -and -not $srvProc.HasExited) { Stop-Process -Id $srvProc.Id -Force -ErrorAction SilentlyContinue }

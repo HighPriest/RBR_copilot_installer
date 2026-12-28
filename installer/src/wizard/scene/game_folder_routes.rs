@@ -29,6 +29,7 @@ pub unsafe fn paint_main_route(dialog: HWND, lparam: LPARAM) -> isize {
 /// Starts the log and opens the cache in the game folder, then jumps to the
 /// route's first page by page id, since at most one of them is the next page.
 pub unsafe fn take_route(dialog: HWND, route: crate::wizard::state::Route) {
+    super::game_folder::settle_typed_folder(dialog);
     let Some(state) = crate::wizard::page::state(dialog) else {
         return;
     };

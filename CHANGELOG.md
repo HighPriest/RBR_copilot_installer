@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026/12/28 — installer: Enter right after typing a folder uses that folder (CR-16)
+
+Scene 3 waits 400 ms after the last key before it looks at the folder.
+Taking a route within that time used the previous folder, or said no game
+was found. A route now looks at the typed folder first.
+
 ## 2026/12/28 — installer: another folder no longer inherits the first one's ticks (CR-15)
 
 Going back to scene 3 and choosing a different game folder kept the package

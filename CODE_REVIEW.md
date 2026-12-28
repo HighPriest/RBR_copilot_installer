@@ -46,6 +46,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-13 | Low | A wizard test fails on a correctly drawn screen | Reproduced | Fixed |
 | CR-14 | Medium | A package can overwrite the installer’s own records in `.pacenotes\` | Reproduced | Fixed |
 | CR-15 | Medium | Choosing another game folder keeps the previous folder’s selection | Reproduced | Fixed |
+| CR-16 | Medium | A route taken right after typing uses the previous folder | Reproduced | Fixed |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -217,6 +218,13 @@ into the second and fetched only what the first had not cached.
 
 - **Fix:** changing the folder or the game drops the tree and the picks, and scene 4 fetches again.
 
+### CR-16: a folder typed and used at once is ignored
+
+Scene 3 looks at the typed folder 400 ms after the last key. Enter, or a click on a route, inside
+that time used the folder from before: the previous one, or "no game found" for a valid path.
+
+- **Fix:** taking a route looks at the folder first when that is still due.
+
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
@@ -224,7 +232,6 @@ into the second and fetched only what the first had not cached.
 - [ ] `Test-WizardDownload.ps1` (63 KB) and `Win32Ui.psm1` (33 KB) run only by hand. Look for
       repeated steps and for checks that could run without a desktop.
 - [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages.
-- [ ] The installer code not read in this review: wizard, zip, i18n, elevation and the UI wrappers.
 - [ ] `cargo test` once reported `conflict_reports` as failed on Windows, with no failing assertion in the
       output kept. 25 full runs and 60 runs of that test alone did not repeat it.
 
@@ -285,3 +292,5 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-13 | The baseline’s one failing wizard check was the test, not the installer |
 | 2026-12-28 | CR-14 | Refused while the archive is read, so before anything is written |
 | 2026-12-28 | CR-15 | Reproduced with two folders and fixed; covered by the ninth pass of `Test-WizardDownload.ps1` |
+| 2026-12-28 | CR-16 | Reproduced and fixed; covered by the ninth pass |
+| 2026-12-28 | lead | The rest of the installer is read: CR-12 to CR-16 came from it. zip, i18n, elevation, the workers and the UI wrappers gave nothing else |
