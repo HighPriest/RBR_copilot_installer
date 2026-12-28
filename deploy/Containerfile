@@ -11,7 +11,8 @@
 # workspace on purpose (root CLAUDE.md).
 
 # Both images are pinned by digest; the compiler is rust-toolchain.toml's.
-FROM docker.io/library/rust:1.98.1-slim-bookworm@sha256:ff521445a372125ed4f76e1453a1f8098f2d05332d1601d30db1c1f62757e730 AS builder
+# They share one Debian release, because the binary needs the glibc it was built with or newer.
+FROM docker.io/library/rust:1.98.1-slim-trixie@sha256:4cd829461bd5c4d511c32e269da9cb8929223b666519d8004e35fc8d1d771ab7 AS builder
 
 # libsql compiles bundled SQLite, so a C toolchain is required. No OpenSSL:
 # the server speaks plain HTTP and Caddy terminates TLS (server/CLAUDE.md).
@@ -40,7 +41,7 @@ RUN cargo build --release --locked -p pacenotes-server \
  && strip target/release/pacenotes-server
 
 
-FROM docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+FROM docker.io/library/debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 # ca-certificates: only needed if --db-url ever points at remote Turso.
 # curl: the container healthcheck (HealthCmd in the quadlet) uses it.

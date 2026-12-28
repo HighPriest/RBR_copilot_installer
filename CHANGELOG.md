@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026/12/28 — server image: Debian trixie
+
+The image is built on and runs on Debian 13 (trixie) instead of 12
+(bookworm). Nothing changes for the operator: the next release brings it.
+
 ## 2026/12/28 — server: a database connection is closed once (CR-18)
 
 `libsql` 0.6.0 closed each connection twice. The server and the `token`
