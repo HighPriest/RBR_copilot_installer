@@ -1,8 +1,8 @@
 # Code review: CoPilot installer and package server
 
-Reviewed 2026-12-27 at `47b56978ed69` (`master`). Partial read: deployment, CI, documents, most of
+Reviewed 2026-12-27 at `47b56978ed69` (`master`). The first read covered deployment, CI, documents, most of
 the server, and the installer's download, install and uninstall path. The wizard, the zip reader,
-the i18n code and the PowerShell tests were not read.
+the i18n code and the PowerShell tests were read on 2026-12-28.
 
 `DESIGN-REVIEW.md` is the earlier, larger review. This file adds what it did not cover and repeats
 its open items only where they affect a release.
@@ -260,8 +260,10 @@ of `token list` did not crash.
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
-      not, all clients share one report limit.
-- [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages.
+      not, all clients share one report limit. On the host, for the network the unit joins:
+      `podman network inspect <network> --format '{{range .Subnets}}{{.Subnet}}{{end}}'`.
+- [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages:
+      time a restart on the host with and without `:Z`.
 
 ## Settled, do not reopen
 
@@ -292,6 +294,19 @@ pwsh -File installer/tests/Run-AllTests.ps1   # Windows, needs a desktop session
 ```
 
 Also run `cargo audit` in both workspaces, and note the `.exe` size and the largest documents.
+
+| Check | Before the first fix | After CR-18 |
+|---|---|---|
+| fmt, tests | pass | pass |
+| clippy | fails on nightly only | passes on the pinned 1.98.1 |
+| `Run-AllTests.ps1` | wizard 145 of 146 (CR-13) | all pass, wizard 151 of 151 |
+| `cargo audit`, workspace | 13 vulnerabilities, 8 warnings | 8 and 1, all from `libsql`'s remote client |
+| `cargo audit`, installer | 3 vulnerabilities, 3 warnings | clean |
+| Installer `.exe`, limit 700 kB | 626.5 kB | 627.5 kB |
+| Markdown in the repository | 364 KB | 278 KB |
+| Largest documents | not kept | `installer/DESIGN.md` 36 KB, `installer/CLAUDE.md` 35 KB, `deploy/README.md` 25 KB |
+
+Not run yet: the CI jobs changed here and `deploy/test-container.sh`, which need a push.
 
 ## Order of work
 
