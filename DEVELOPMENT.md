@@ -71,6 +71,27 @@ both machines. Open the repo **locally on Windows** for installer work and
 Editing one checkout over SMB/SSHFS is miserable — rust-analyzer and
 `target/` over a network mount are slow enough to change how you work.
 
+### 2.4 Claude Code (optional)
+
+`.mcp.json` gives Claude Code the `rust-docs` server, which looks up the
+documentation of the exact crate versions pinned here. It starts
+[`rust-docs-mcp`](https://github.com/snowmead/rust-docs-mcp) from `PATH`, so
+install that once:
+
+```sh
+cargo install --locked rust-docs-mcp
+rust-docs-mcp doctor
+```
+
+Then run `claude` in the repository and approve the server when it asks.
+
+- **Name the version** in a question. Without one the server answers for the
+  newest release, which for `windows-sys` is far from the one used here.
+- **`windows-sys` 0.59.0 has to be built once.** docs.rs has no data for it,
+  so ask Claude Code to cache it with `cache_crate`. That needs a nightly
+  toolchain (`rustup toolchain install nightly`) and about 320 MB of disk.
+  `RUST_DOCS_MCP_CACHE_DIR` moves the cache.
+
 ## 3. Building
 
 ```sh
