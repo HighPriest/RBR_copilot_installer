@@ -11,7 +11,7 @@ const TVM_SETITEMW: u32 = 0x113F;
 const TVM_SETEXTENDEDSTYLE: u32 = 0x112C;
 const TVI_ROOT: isize = -0x10000;
 const TVI_LAST: isize = -0x0FFFE;
-/// `TVN_FIRST - 17`, which windows-sys does not declare.
+/// `TVN_FIRST - 17`: a checkbox was toggled, among other changes.
 pub const TVN_ITEMCHANGEDW: u32 = (-417i32) as u32;
 /// Posted to the page to push the model's checkboxes into the control.
 pub const WM_SYNC_CHECKS: u32 = wm::WM_APP + 10;
@@ -22,7 +22,7 @@ const STATE_IMAGE_UNCHECKED: u32 = 1;
 const STATE_IMAGE_CHECKED: u32 = 2;
 const STATE_IMAGE_PARTIAL: u32 = 3;
 
-/// `NMTVITEMCHANGE`, which windows-sys does not declare.
+/// `NMTVITEMCHANGE`, what `TVN_ITEMCHANGEDW` points at.
 #[repr(C)]
 struct NmTvItemChange {
     header: ctl::NMHDR,

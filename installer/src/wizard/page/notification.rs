@@ -1,7 +1,7 @@
 use windows_sys::Win32::Foundation::{HWND, LPARAM};
 use windows_sys::Win32::UI::Controls as ctl;
 
-/// The first slot of a dialog's extra window memory; windows-sys does not export it.
+/// The first slot of a dialog's extra window memory, in the type `SetWindowLongPtrW` takes.
 const DWLP_MSGRESULT: i32 = 0;
 
 /// The code of an incoming `WM_NOTIFY`.
