@@ -44,6 +44,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-11 | Medium | `pacenotes-update` reports success when the unit runs a different image | Reproduced | Fixed; to confirm on a host |
 | CR-12 | High | Going back from the questions and downloading again locks the wizard | Reproduced | Fixed |
 | CR-13 | Low | A wizard test fails on a correctly drawn screen | Reproduced | Fixed |
+| CR-14 | Medium | A package can overwrite the installer’s own records in `.pacenotes\` | Reproduced | Fixed |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -195,6 +196,17 @@ channel, and Windows 11 fills the partial box with a blue whose blue channel is 
 
 - **Fix:** count a pixel when any channel is low. A blank space still counts zero.
 
+### CR-14: a package can write into `.pacenotes\`
+
+A package entry such as `.pacenotes/restore/<date>/ledger.json` was accepted and extracted. That
+folder holds the ledger, the restore points and the cache index, which decide what a later
+uninstall or restore deletes and overwrites, and nothing checks the paths read back from them. A
+package could plant a restore point there, or an operator could ship their own by zipping a game
+folder that has one. The design says a compromised server gains no such behaviour.
+
+- **Fix:** a package with an entry in that folder is refused as a whole, like one that would write
+  outside the game folder. The folder's NTFS short name (`PACENO~1`) is refused too.
+
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
@@ -261,3 +273,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-11 | Lead confirmed and fixed. The container test checks in CI that real Podman prints both IDs the same way |
 | 2026-12-28 | CR-12 | Found by reading the wizard, reproduced and fixed. `Test-WizardDownload.ps1` has a ninth pass for going back |
 | 2026-12-28 | CR-13 | The baseline’s one failing wizard check was the test, not the installer |
+| 2026-12-28 | CR-14 | Refused while the archive is read, so before anything is written |

@@ -74,6 +74,8 @@ Rules that will bite you if ignored:
 - Package names may contain spaces (`style/Numeric Standard.zip` does), but a
   client has to percent-encode them. `manifest gen` warns so you can rename.
 - `motd` and `reports` are reserved names at the top level: never games.
+- Leave `.pacenotes` out of the zip when you pack a real game folder. It holds
+  the installer's own records, and installers refuse a package that contains it.
 
 ### 1.1a The install schema (one per game)
 

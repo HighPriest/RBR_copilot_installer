@@ -94,6 +94,12 @@ fn read_entry(zip: &[u8], at: usize) -> Result<(Entry, usize), super::ZipError> 
              game folder ({name}); it will not be installed"
         ))
     })?;
+    if super::entry_name::is_in_state_dir(&path) {
+        return Err(super::ZipError::new(format!(
+            "this package contains an entry inside the installer's own folder \
+             ({name}); it will not be installed"
+        )));
+    }
 
     let entry = Entry {
         path,

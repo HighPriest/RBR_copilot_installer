@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026/12/28 — installer: packages cannot write into `.pacenotes\` (CR-14)
+
+The ledger, the restore points and the download cache live in the game
+folder's `.pacenotes\`, and a package could overwrite them like any other
+file. A planted restore point would then decide which files a restore
+deletes. Such a package is now refused whole, before anything is written.
+Operators: do not zip a game folder together with its `.pacenotes\`.
+
 ## 2026/12/28 — installer: Back from the questions no longer locks the wizard (CR-12)
 
 Going back from the configuration questions and pressing Download again

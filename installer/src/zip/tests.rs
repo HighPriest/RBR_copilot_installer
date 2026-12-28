@@ -377,3 +377,18 @@ fn an_archive_reads_each_file_as_read_entry_does() {
     );
     assert!(archive.read("Plugins/missing.ini").is_err());
 }
+
+/// The ledger, the restore points and the cache are what undoes an install,
+/// so no package may supply its own.
+#[test]
+fn a_package_that_writes_into_the_installers_own_folder_is_refused() {
+    let spellings = [
+        ".pacenotes/restore/2026-10-27T1/led.json",
+        ".PaceNotes/restore/2026-10-27T1/led.json",
+        "PACENO~1/restore/2026-10-27T10/ledg.json",
+    ];
+    for name in spellings {
+        let hostile = rename_entry(DEFLATED, RBR_INI, name);
+        assert!(super::entries(&hostile).is_err(), "{name:?}");
+    }
+}

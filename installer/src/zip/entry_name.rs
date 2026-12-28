@@ -27,6 +27,16 @@ pub fn safe_relative(name: &str) -> Option<String> {
     Some(segments.join("/"))
 }
 
+/// Whether a safe path leads into the installer's own `.pacenotes`, whose
+/// restore points and ledger decide what an uninstall deletes. NTFS also
+/// answers to the folder's short name, `PACENO~1`, or `PA` with four hex
+/// digits once several names collide.
+pub fn is_in_state_dir(path: &str) -> bool {
+    let first = path.split('/').next().unwrap_or(path).to_ascii_lowercase();
+    let short_name = first.starts_with("pa") && first.len() == 8 && first[2..].contains('~');
+    first == crate::ledger::STATE_DIR || short_name
+}
+
 /// Decided on the stem, since Windows opens `NUL.txt` as the device just as it does `NUL`.
 fn is_reserved_device(segment: &str) -> bool {
     const RESERVED: [&str; 22] = [

@@ -109,7 +109,7 @@ again:
 
 - Packages are game-root overlay zips. ONE install mechanism: extract into
   game dir, record files in the ledger. NEVER interpret or execute anything
-  found inside a package.
+  found inside a package. A package with an entry in `.pacenotes\` is refused.
 - **A package is identified by `game` + `directory` + `name`.** One server
   serves every game, so `"directory/name"` is NOT unique: two games can both
   hold `public/style/Numeric Standard`. Every key the installer stores — the
