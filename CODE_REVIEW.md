@@ -229,8 +229,6 @@ that time used the folder from before: the previous one, or "no game found" for 
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
       not, all clients share one report limit.
-- [ ] `Test-WizardDownload.ps1` (63 KB) and `Win32Ui.psm1` (33 KB) run only by hand. Look for
-      repeated steps and for checks that could run without a desktop.
 - [ ] `:Z` on the data volume relabels every file at each start. Measure it with the real packages.
 - [ ] `cargo test` once reported `conflict_reports` as failed on Windows, with no failing assertion in the
       output kept. 25 full runs and 60 runs of that test alone did not repeat it.
@@ -294,3 +292,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-15 | Reproduced with two folders and fixed; covered by the ninth pass of `Test-WizardDownload.ps1` |
 | 2026-12-28 | CR-16 | Reproduced and fixed; covered by the ninth pass |
 | 2026-12-28 | lead | The rest of the installer is read: CR-12 to CR-16 came from it. zip, i18n, elevation, the workers and the UI wrappers gave nothing else |
+| 2026-12-28 | lead | `Test-WizardDownload.ps1`: seven copies of the walk to scene 3 and three stand-in servers became one helper each; same 151 checks. What is left needs the wizard: the ledger, cache and restore rules behind it have their own tests in `cargo test` |

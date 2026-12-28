@@ -111,6 +111,50 @@ function Wait-ForCatalogue([IntPtr]$Sheet) {
     return $p
 }
 
+<#  A server in front of the real one that fails chosen requests and relays
+    the rest. Each rule is @{ Path = <wildcard>; Status = <code> }, with
+    Times = <n> to fail only the first n; rule.Seen counts the requests. #>
+function Start-StandIn([hashtable[]]$Rules) {
+    $front = Get-FreePort
+    $listener = [System.Net.HttpListener]::new()
+    $listener.Prefixes.Add("http://127.0.0.1:$front/")
+    $listener.Start()
+    $shared = @($Rules | ForEach-Object { $_.Seen = 0; [hashtable]::Synchronized($_) })
+    $relay = [powershell]::Create()
+    [void]$relay.AddScript({
+            param($listener, $behind, $rules)
+            $client = [System.Net.Http.HttpClient]::new()
+            while ($listener.IsListening) {
+                try { $ctx = $listener.GetContext() } catch { break }
+                try {
+                    $path = $ctx.Request.Url.AbsolutePath
+                    $rule = $rules | Where-Object { $path -like $_.Path } | Select-Object -First 1
+                    if ($rule) { $rule.Seen++ }
+                    if ($rule -and (-not $rule.Times -or $rule.Seen -le $rule.Times)) {
+                        $ctx.Response.StatusCode = $rule.Status
+                    } else {
+                        $ask = [System.Net.Http.HttpRequestMessage]::new(
+                            [System.Net.Http.HttpMethod]::Get, "$behind$($ctx.Request.Url.PathAndQuery)")
+                        $answer = $client.SendAsync($ask).Result
+                        $body = $answer.Content.ReadAsByteArrayAsync().Result
+                        $ctx.Response.StatusCode = [int]$answer.StatusCode
+                        $ctx.Response.ContentLength64 = $body.Length
+                        $ctx.Response.OutputStream.Write($body, 0, $body.Length)
+                    }
+                    $ctx.Response.Close()
+                } catch {
+                    $ctx.Response.Abort()
+                }
+            }
+        }).AddArgument($listener).AddArgument("http://127.0.0.1:$port").AddArgument($shared)
+    [void]$relay.BeginInvoke()
+    return [pscustomobject]@{ Url = "http://127.0.0.1:$front"; Rules = $shared; Listener = $listener; Relay = $relay }
+}
+function Stop-StandIn($StandIn) {
+    $StandIn.Listener.Close()
+    $StandIn.Relay.Stop(); $StandIn.Relay.Dispose()
+}
+
 <#  The catalogue, filed the way the operator files it: the folders ARE the
     tree. Two shapes matter — a package sitting directly under its category,
     and co-driver voices nested language/gender deep. #>
@@ -162,9 +206,7 @@ try {
         'serve', '--listen', "127.0.0.1:$port", '--data', $data, '--db-url', "file:$(Join-Path $work 'auth.db')")
 
     # A folder that really is an RBR install, so scene 3 lets us through.
-    $gameFolder = Join-Path $work 'game'
-    [void](New-Item -ItemType Directory -Force -Path $gameFolder)
-    [void](New-Item -ItemType File -Path (Join-Path $gameFolder 'RichardBurnsRally_SSE.exe'))
+    $gameFolder = New-GameFolder 'game'
 
     # No --cache, since a run that overrode the path would not test where downloads land.
     $cacheDir = Join-Path $gameFolder '.pacenotes\cache'
@@ -201,12 +243,7 @@ try {
     Press-WizardButton -Sheet $h -Button $PSBTN_NEXT
 
     $page = Wait-ForPageControl -Sheet $h -CtrlId $IDC_S3_PATH
-    Set-CtrlText -Dialog $page -CtrlId $IDC_S3_PATH -Value $gameFolder
-    Invoke-EditChanged -Dialog $page -CtrlId $IDC_S3_PATH
-    Start-Sleep -Milliseconds 900
-    # The Download/Update route, which is one of scene 3's two buttons — not
-    # the sheet's Next, which that scene leaves disabled.
-    Invoke-Button -Dialog $page -CtrlId $IDC_S3_DOWNLOAD
+    Enter-Route -Page $page -Folder $gameFolder -Route $IDC_S3_DOWNLOAD
 
     Write-Host "`n-- scene 4: download --"
     $page = Wait-ForPageControl -Sheet $h -CtrlId $IDC_S4_TREE
@@ -555,17 +592,7 @@ try {
     if (-not $sheet2) { throw 'no wizard on the second pass' }
     $h2 = $sheet2.Handle
 
-    $p = Wait-ForPageControl -Sheet $h2 -CtrlId $IDC_S1_COMBO
-    $combo2 = [NativeUi]::GetDlgItem($p, $IDC_S1_COMBO)
-    [void][NativeUi]::SendMessageW($combo2, 0x014E, [IntPtr]$Language, [IntPtr]::Zero)
-    Press-WizardButton -Sheet $h2 -Button $PSBTN_NEXT
-    $p = Wait-ForPageControl -Sheet $h2 -CtrlId $IDC_S2_MOTD
-    Press-WizardButton -Sheet $h2 -Button $PSBTN_NEXT
-    $p = Wait-ForPageControl -Sheet $h2 -CtrlId $IDC_S3_PATH
-    Set-CtrlText -Dialog $p -CtrlId $IDC_S3_PATH -Value $gameFolder
-    Invoke-EditChanged -Dialog $p -CtrlId $IDC_S3_PATH
-    Start-Sleep -Milliseconds 900
-    Invoke-Button -Dialog $p -CtrlId $IDC_S3_CONFIGURE
+    Enter-Route -Page (Open-FolderScene $h2) -Folder $gameFolder -Route $IDC_S3_CONFIGURE
 
     # Straight to the questions: no tree, no progress bar in between.
     $conf = Wait-ForPageControl -Sheet $h2 -CtrlId $IDC_S5_LANG -TimeoutMs 15000
@@ -624,18 +651,7 @@ try {
     if (-not $sheet3) { throw 'no wizard on the third pass' }
     $h3 = $sheet3.Handle
 
-    $p = Wait-ForPageControl -Sheet $h3 -CtrlId $IDC_S1_COMBO
-    $combo3 = [NativeUi]::GetDlgItem($p, $IDC_S1_COMBO)
-    [void][NativeUi]::SendMessageW($combo3, 0x014E, [IntPtr]$Language, [IntPtr]::Zero)
-    Press-WizardButton -Sheet $h3 -Button $PSBTN_NEXT
-    $p = Wait-ForPageControl -Sheet $h3 -CtrlId $IDC_S2_MOTD
-    Press-WizardButton -Sheet $h3 -Button $PSBTN_NEXT
-    $p = Wait-ForPageControl -Sheet $h3 -CtrlId $IDC_S3_PATH
-    Set-CtrlText -Dialog $p -CtrlId $IDC_S3_PATH -Value $gameFolder
-    Invoke-EditChanged -Dialog $p -CtrlId $IDC_S3_PATH
-    Start-Sleep -Milliseconds 900
-
-    Invoke-Button -Dialog $p -CtrlId $IDC_S3_CONFIGURE
+    Enter-Route -Page (Open-FolderScene $h3) -Folder $gameFolder -Route $IDC_S3_CONFIGURE
     $conf3 = Wait-ForPageControl -Sheet $h3 -CtrlId $IDC_S5_LANG -TimeoutMs 15000
     Assert-That 'the questions open on the Configure route' ($conf3 -ne [IntPtr]::Zero)
     if ($conf3 -ne [IntPtr]::Zero) {
@@ -700,17 +716,7 @@ try {
     if (-not $sheet4) { throw 'no wizard on the fourth pass' }
     $h4 = $sheet4.Handle
 
-    $p = Wait-ForPageControl -Sheet $h4 -CtrlId $IDC_S1_COMBO
-    $combo4 = [NativeUi]::GetDlgItem($p, $IDC_S1_COMBO)
-    [void][NativeUi]::SendMessageW($combo4, 0x014E, [IntPtr]$Language, [IntPtr]::Zero)
-    Press-WizardButton -Sheet $h4 -Button $PSBTN_NEXT
-    $p = Wait-ForPageControl -Sheet $h4 -CtrlId $IDC_S2_MOTD
-    Press-WizardButton -Sheet $h4 -Button $PSBTN_NEXT
-    $p = Wait-ForPageControl -Sheet $h4 -CtrlId $IDC_S3_PATH
-    Set-CtrlText -Dialog $p -CtrlId $IDC_S3_PATH -Value $gameFolder
-    Invoke-EditChanged -Dialog $p -CtrlId $IDC_S3_PATH
-    Start-Sleep -Milliseconds 900
-    Invoke-Button -Dialog $p -CtrlId $IDC_S3_RESTORE
+    Enter-Route -Page (Open-FolderScene $h4) -Folder $gameFolder -Route $IDC_S3_RESTORE
 
     $rest = Wait-ForPageControl -Sheet $h4 -CtrlId $IDC_RESTORE_POINTS -TimeoutMs 15000
     Assert-That 'Restore/Uninstall opens the restore scene' ($rest -ne [IntPtr]::Zero)
@@ -789,35 +795,9 @@ try {
     Write-Host "`n-- fifth pass: /health fails, the catalogue answers --"
     $proc.Kill(); $proc.WaitForExit(5000) | Out-Null
 
-    $front = Get-FreePort
-    $standIn = [System.Net.HttpListener]::new()
-    $standIn.Prefixes.Add("http://127.0.0.1:$front/")
-    $standIn.Start()
-    $relay = [powershell]::Create()
-    [void]$relay.AddScript({
-            param($listener, $behind)
-            $client = [System.Net.Http.HttpClient]::new()
-            while ($listener.IsListening) {
-                try { $ctx = $listener.GetContext() } catch { break }
-                if ($ctx.Request.Url.AbsolutePath -eq '/health') {
-                    $ctx.Response.StatusCode = 503
-                } else {
-                    $ask = [System.Net.Http.HttpRequestMessage]::new(
-                        [System.Net.Http.HttpMethod]::Get, "$behind$($ctx.Request.Url.PathAndQuery)")
-                    $auth = $ctx.Request.Headers['Authorization']
-                    if ($auth) { [void]$ask.Headers.TryAddWithoutValidation('Authorization', $auth) }
-                    $answer = $client.SendAsync($ask).Result
-                    $body = $answer.Content.ReadAsByteArrayAsync().Result
-                    $ctx.Response.StatusCode = [int]$answer.StatusCode
-                    $ctx.Response.ContentLength64 = $body.Length
-                    $ctx.Response.OutputStream.Write($body, 0, $body.Length)
-                }
-                $ctx.Response.Close()
-            }
-        }).AddArgument($standIn).AddArgument("http://127.0.0.1:$port")
-    $relayRun = $relay.BeginInvoke()
+    $standIn5 = Start-StandIn @{ Path = '/health'; Status = 503 }
     try {
-        $launch5 = Start-Installer -ExePath $ExePath -ExtraArgs @('--server', "http://127.0.0.1:$front")
+        $launch5 = Start-Installer -ExePath $ExePath -ExtraArgs @('--server', $standIn5.Url)
         $proc = $launch5.Process
         $sheet5 = Wait-ForDialog -OwnerPid $proc.Id
         if (-not $sheet5) { throw 'no wizard on the fifth pass' }
@@ -837,10 +817,7 @@ try {
         Press-WizardButton -Sheet $h5 -Button $PSBTN_NEXT
 
         $p = Wait-ForPageControl -Sheet $h5 -CtrlId $IDC_S3_PATH
-        Set-CtrlText -Dialog $p -CtrlId $IDC_S3_PATH -Value $gameFolder
-        Invoke-EditChanged -Dialog $p -CtrlId $IDC_S3_PATH
-        Start-Sleep -Milliseconds 900
-        Invoke-Button -Dialog $p -CtrlId $IDC_S3_DOWNLOAD
+        Enter-Route -Page $p -Folder $gameFolder -Route $IDC_S3_DOWNLOAD
 
         $p = Wait-ForPageControl -Sheet $h5 -CtrlId $IDC_S4_TREE
         Assert-That 'scene 4 opens' ($p -ne [IntPtr]::Zero)
@@ -862,8 +839,7 @@ try {
         Assert-That 'the run log records that /health and the catalogue disagreed' `
         ($said.Contains('the catalogue answered although /health had not')) "log said [$said]"
     } finally {
-        $standIn.Close()
-        $relay.Stop(); $relay.Dispose()
+        Stop-StandIn $standIn5
     }
 
     # ---------------------------------------------------------------
@@ -874,62 +850,18 @@ try {
     # names what never arrived. A fresh game folder, so everything downloads.
     Write-Host "`n-- sixth pass: a download fails once, another for good --"
     $proc.Kill(); $proc.WaitForExit(5000) | Out-Null
-    $gameFolder6 = Join-Path $work 'game6'
-    [void](New-Item -ItemType Directory -Force -Path $gameFolder6)
-    [void](New-Item -ItemType File -Path (Join-Path $gameFolder6 'RichardBurnsRally_SSE.exe'))
+    $gameFolder6 = New-GameFolder 'game6'
 
-    $front6 = Get-FreePort
-    $standIn6 = [System.Net.HttpListener]::new()
-    $standIn6.Prefixes.Add("http://127.0.0.1:$front6/")
-    $standIn6.Start()
-    $seen6 = [hashtable]::Synchronized(@{ Pacenotes = 0; Kamil = 0 })
-    $relay6 = [powershell]::Create()
-    [void]$relay6.AddScript({
-            param($listener, $behind, $seen)
-            $client = [System.Net.Http.HttpClient]::new()
-            while ($listener.IsListening) {
-                try { $ctx = $listener.GetContext() } catch { break }
-                try {
-                    $path = $ctx.Request.Url.AbsolutePath
-                    if ($path -eq '/download/rbr/public/codriver/polish/male/Kamil') {
-                        $seen.Kamil++
-                        $ctx.Response.StatusCode = 404
-                    } elseif ($path -eq '/download/rbr/public/pacenotes/RBR' -and $seen.Pacenotes++ -eq 0) {
-                        $ctx.Response.StatusCode = 503
-                    } else {
-                        $ask = [System.Net.Http.HttpRequestMessage]::new(
-                            [System.Net.Http.HttpMethod]::Get, "$behind$($ctx.Request.Url.PathAndQuery)")
-                        $answer = $client.SendAsync($ask).Result
-                        $body = $answer.Content.ReadAsByteArrayAsync().Result
-                        $ctx.Response.StatusCode = [int]$answer.StatusCode
-                        $ctx.Response.ContentLength64 = $body.Length
-                        $ctx.Response.OutputStream.Write($body, 0, $body.Length)
-                    }
-                    $ctx.Response.Close()
-                } catch {
-                    $ctx.Response.Abort()
-                }
-            }
-        }).AddArgument($standIn6).AddArgument("http://127.0.0.1:$port").AddArgument($seen6)
-    $relay6Run = $relay6.BeginInvoke()
+    $standIn6 = Start-StandIn @{ Path = '/download/rbr/public/codriver/polish/male/Kamil'; Status = 404 }, `
+        @{ Path = '/download/rbr/public/pacenotes/RBR'; Status = 503; Times = 1 }
     try {
-        $launch6 = Start-Installer -ExePath $ExePath -ExtraArgs @('--server', "http://127.0.0.1:$front6")
+        $launch6 = Start-Installer -ExePath $ExePath -ExtraArgs @('--server', $standIn6.Url)
         $proc = $launch6.Process
         $sheet6 = Wait-ForDialog -OwnerPid $proc.Id
         if (-not $sheet6) { throw 'no wizard on the sixth pass' }
         $h6 = $sheet6.Handle
 
-        $p = Wait-ForPageControl -Sheet $h6 -CtrlId $IDC_S1_COMBO
-        $combo6 = [NativeUi]::GetDlgItem($p, $IDC_S1_COMBO)
-        [void][NativeUi]::SendMessageW($combo6, 0x014E, [IntPtr]$Language, [IntPtr]::Zero)
-        Press-WizardButton -Sheet $h6 -Button $PSBTN_NEXT
-        $p = Wait-ForPageControl -Sheet $h6 -CtrlId $IDC_S2_MOTD
-        Press-WizardButton -Sheet $h6 -Button $PSBTN_NEXT
-        $p = Wait-ForPageControl -Sheet $h6 -CtrlId $IDC_S3_PATH
-        Set-CtrlText -Dialog $p -CtrlId $IDC_S3_PATH -Value $gameFolder6
-        Invoke-EditChanged -Dialog $p -CtrlId $IDC_S3_PATH
-        Start-Sleep -Milliseconds 900
-        Invoke-Button -Dialog $p -CtrlId $IDC_S3_DOWNLOAD
+        Enter-Route -Page (Open-FolderScene $h6) -Folder $gameFolder6 -Route $IDC_S3_DOWNLOAD
 
         $p = Wait-ForPageControl -Sheet $h6 -CtrlId $IDC_S4_TREE
         $tv6 = [NativeUi]::GetDlgItem($p, $IDC_S4_TREE)
@@ -944,9 +876,9 @@ try {
         $p5 = Wait-ForPageControl -Sheet $h6 -CtrlId $IDC_S5_LANG -TimeoutMs 40000
         Assert-That 'one failed download no longer ends the run' ($p5 -ne [IntPtr]::Zero)
         if ($p5 -eq [IntPtr]::Zero) { throw 'scene 5 never appeared on the sixth pass' }
-        Assert-That 'the busy one was asked for again' ($seen6.Pacenotes -eq 2) "asked $($seen6.Pacenotes) times"
+        Assert-That 'the busy one was asked for again' ($standIn6.Rules[1].Seen -eq 2) "asked $($standIn6.Rules[1].Seen) times"
         Assert-That 'the missing one was asked for once, since a 404 will not change' `
-        ($seen6.Kamil -eq 1) "asked $($seen6.Kamil) times"
+        ($standIn6.Rules[0].Seen -eq 1) "asked $($standIn6.Rules[0].Seen) times"
         $voices = Get-ListCount -Dialog $p5 -CtrlId $IDC_S5_VOICE
         Assert-That 'the voice that never arrived is not offered' ($voices -eq 2) "list holds $voices"
 
@@ -973,8 +905,7 @@ try {
         Assert-That 'and the one that never arrived was not' `
         ($installed6 -notcontains 'rbr/public/codriver/polish/male/Kamil')
     } finally {
-        $standIn6.Close()
-        $relay6.Stop(); $relay6.Dispose()
+        Stop-StandIn $standIn6
     }
 
     # ---------------------------------------------------------------
@@ -997,16 +928,7 @@ try {
         $launch7 = Start-Installer -ExePath $ExePath -ExtraArgs @('--server', "http://127.0.0.1:$port")
         $script:proc = $launch7.Process
         $h7 = (Wait-ForDialog -OwnerPid $script:proc.Id).Handle
-        $p = Wait-ForPageControl -Sheet $h7 -CtrlId $IDC_S1_COMBO
-        [void][NativeUi]::SendMessageW([NativeUi]::GetDlgItem($p, $IDC_S1_COMBO), 0x014E, [IntPtr]$Language, [IntPtr]::Zero)
-        Press-WizardButton -Sheet $h7 -Button $PSBTN_NEXT
-        [void](Wait-ForPageControl -Sheet $h7 -CtrlId $IDC_S2_MOTD)
-        Press-WizardButton -Sheet $h7 -Button $PSBTN_NEXT
-        $p = Wait-ForPageControl -Sheet $h7 -CtrlId $IDC_S3_PATH
-        Set-CtrlText -Dialog $p -CtrlId $IDC_S3_PATH -Value $gameFolder
-        Invoke-EditChanged -Dialog $p -CtrlId $IDC_S3_PATH
-        Start-Sleep -Milliseconds 900
-        Invoke-Button -Dialog $p -CtrlId $IDC_S3_CONFIGURE
+        Enter-Route -Page (Open-FolderScene $h7) -Folder $gameFolder -Route $IDC_S3_CONFIGURE
         $p5 = Wait-ForPageControl -Sheet $h7 -CtrlId $IDC_S5_LANG -TimeoutMs 10000
         foreach ($id in $IDC_S5_LANG, $IDC_S5_VOICE, $IDC_S5_STYLE) {
             [void](Select-ListItem -Dialog $p5 -CtrlId $id -Index 0)
@@ -1048,58 +970,17 @@ try {
     # voice with none to offer. The transfer goes back to scene 4 instead,
     # with the voices unticked there too, and a new selection fetches again.
     Write-Host "`n-- eighth pass: no voice arrives --"
-    $gameFolder8 = Join-Path $work 'game8'
-    [void](New-Item -ItemType Directory -Force -Path $gameFolder8)
-    [void](New-Item -ItemType File -Path (Join-Path $gameFolder8 'RichardBurnsRally_SSE.exe'))
+    $gameFolder8 = New-GameFolder 'game8'
 
-    $front8 = Get-FreePort
-    $standIn8 = [System.Net.HttpListener]::new()
-    $standIn8.Prefixes.Add("http://127.0.0.1:$front8/")
-    $standIn8.Start()
-    $seen8 = [hashtable]::Synchronized(@{ Voices = 0 })
-    $relay8 = [powershell]::Create()
-    [void]$relay8.AddScript({
-            param($listener, $behind, $seen)
-            $client = [System.Net.Http.HttpClient]::new()
-            while ($listener.IsListening) {
-                try { $ctx = $listener.GetContext() } catch { break }
-                try {
-                    if ($ctx.Request.Url.AbsolutePath.StartsWith('/download/rbr/public/codriver/')) {
-                        $seen.Voices++
-                        $ctx.Response.StatusCode = 404
-                    } else {
-                        $ask = [System.Net.Http.HttpRequestMessage]::new(
-                            [System.Net.Http.HttpMethod]::Get, "$behind$($ctx.Request.Url.PathAndQuery)")
-                        $answer = $client.SendAsync($ask).Result
-                        $body = $answer.Content.ReadAsByteArrayAsync().Result
-                        $ctx.Response.StatusCode = [int]$answer.StatusCode
-                        $ctx.Response.ContentLength64 = $body.Length
-                        $ctx.Response.OutputStream.Write($body, 0, $body.Length)
-                    }
-                    $ctx.Response.Close()
-                } catch {
-                    $ctx.Response.Abort()
-                }
-            }
-        }).AddArgument($standIn8).AddArgument("http://127.0.0.1:$port").AddArgument($seen8)
-    $relay8Run = $relay8.BeginInvoke()
+    $standIn8 = Start-StandIn @{ Path = '/download/rbr/public/codriver/*'; Status = 404 }
     try {
-        $launch8 = Start-Installer -ExePath $ExePath -ExtraArgs @('--server', "http://127.0.0.1:$front8")
+        $launch8 = Start-Installer -ExePath $ExePath -ExtraArgs @('--server', $standIn8.Url)
         $proc = $launch8.Process
         $sheet8 = Wait-ForDialog -OwnerPid $proc.Id
         if (-not $sheet8) { throw 'no wizard on the eighth pass' }
         $h8 = $sheet8.Handle
 
-        $p = Wait-ForPageControl -Sheet $h8 -CtrlId $IDC_S1_COMBO
-        [void][NativeUi]::SendMessageW([NativeUi]::GetDlgItem($p, $IDC_S1_COMBO), 0x014E, [IntPtr]$Language, [IntPtr]::Zero)
-        Press-WizardButton -Sheet $h8 -Button $PSBTN_NEXT
-        [void](Wait-ForPageControl -Sheet $h8 -CtrlId $IDC_S2_MOTD)
-        Press-WizardButton -Sheet $h8 -Button $PSBTN_NEXT
-        $p = Wait-ForPageControl -Sheet $h8 -CtrlId $IDC_S3_PATH
-        Set-CtrlText -Dialog $p -CtrlId $IDC_S3_PATH -Value $gameFolder8
-        Invoke-EditChanged -Dialog $p -CtrlId $IDC_S3_PATH
-        Start-Sleep -Milliseconds 900
-        Invoke-Button -Dialog $p -CtrlId $IDC_S3_DOWNLOAD
+        Enter-Route -Page (Open-FolderScene $h8) -Folder $gameFolder8 -Route $IDC_S3_DOWNLOAD
 
         $p4 = Wait-ForPageControl -Sheet $h8 -CtrlId $IDC_S4_TREE
         $deadline = (Get-Date).AddSeconds(20)
@@ -1137,18 +1018,17 @@ try {
         # Only the voices are missing now, so this transfer brings nothing at
         # all, and that still ends at the summary: a server that delivers
         # nothing is what the run log is there to explain.
-        $before = $seen8.Voices
+        $before = $standIn8.Rules[0].Seen
         [void](Invoke-TreeCheckRoots -Dialog $p4 -CtrlId $IDC_S4_TREE)
         Press-WizardButton -Sheet $h8 -Button $PSBTN_NEXT
         $p7 = Wait-ForPageControl -Sheet $h8 -CtrlId $IDC_S7_RESULT -TimeoutMs 40000
         Assert-That 'a new selection runs a transfer of its own' `
-        ($seen8.Voices -gt $before) "voices asked for: $before before, $($seen8.Voices) after"
+        ($standIn8.Rules[0].Seen -gt $before) "voices asked for: $before before, $($standIn8.Rules[0].Seen) after"
         $result8 = if ($p7 -ne [IntPtr]::Zero) { Get-CtrlText $p7 $IDC_S7_RESULT } else { '' }
         Assert-That 'and when it brings nothing, the run ends at the summary' `
         ($result8.Contains($S['IDS_S7_NONE_DOWNLOADED'])) "result was [$result8]"
     } finally {
-        $standIn8.Close()
-        $relay8.Stop(); $relay8.Dispose()
+        Stop-StandIn $standIn8
     }
 
     # ---------------------------------------------------------------
