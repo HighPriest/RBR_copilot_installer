@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026/12/28 — installer: another folder no longer inherits the first one's ticks (CR-15)
+
+Going back to scene 3 and choosing a different game folder kept the package
+tree of the first one: its ticks, its "installed" labels, even another
+game's packages. Changing the folder or the game now starts the selection
+again from what the new folder holds.
+
 ## 2026/12/28 — installer: packages cannot write into `.pacenotes\` (CR-14)
 
 The ledger, the restore points and the download cache live in the game

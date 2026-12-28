@@ -1176,6 +1176,19 @@ try {
     $p5 = Wait-ForPageControl -Sheet $h9 -CtrlId $IDC_S5_LANG -TimeoutMs 10000
     Assert-That 'and Download reaches the questions again' ($p5 -ne [IntPtr]::Zero) `
         'stuck on the download page, with every button disabled'
+
+    Write-Host "`n-- and another folder starts from its own state --"
+    Press-WizardButton -Sheet $h9 -Button $PSBTN_BACK
+    [void](Wait-ForPageControl -Sheet $h9 -CtrlId $IDC_S4_TREE)
+    Press-WizardButton -Sheet $h9 -Button $PSBTN_BACK
+    $p3 = Wait-ForPageControl -Sheet $h9 -CtrlId $IDC_S3_PATH
+    Enter-Route -Page $p3 -Folder (New-GameFolder 'game9-other') -Route $IDC_S3_DOWNLOAD
+    $p4 = Wait-ForCatalogue $h9
+    $tree9 = [NativeUi]::GetDlgItem($p4, $IDC_S4_TREE)
+    $images9 = @(Get-TreeRoots -Tree $tree9 | ForEach-Object { Get-TreeStateImage -Tree $tree9 -Item $_ })
+    Assert-That 'the previous folder''s ticks are not carried over' `
+    ($images9.Count -eq 4 -and @($images9 | Where-Object { $_ -ne 1 }).Count -eq 0) `
+        "root state images: $($images9 -join ', ')"
 } finally {
     if ($proc -and -not $proc.HasExited) { $proc.Kill(); $proc.WaitForExit(2000) | Out-Null }
     if ($srvProc -and -not $srvProc.HasExited) { Stop-Process -Id $srvProc.Id -Force -ErrorAction SilentlyContinue }

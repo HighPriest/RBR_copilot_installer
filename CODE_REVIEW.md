@@ -45,6 +45,7 @@ Evidence: **Reproduced** means it was run in a sandbox with stubbed `podman` and
 | CR-12 | High | Going back from the questions and downloading again locks the wizard | Reproduced | Fixed |
 | CR-13 | Low | A wizard test fails on a correctly drawn screen | Reproduced | Fixed |
 | CR-14 | Medium | A package can overwrite the installer’s own records in `.pacenotes\` | Reproduced | Fixed |
+| CR-15 | Medium | Choosing another game folder keeps the previous folder’s selection | Reproduced | Fixed |
 
 ### CR-01: no rollback when the unit fails to start
 
@@ -207,6 +208,15 @@ folder that has one. The design says a compromised server gains no such behaviou
 - **Fix:** a package with an entry in that folder is refused as a whole, like one that would write
   outside the game folder. The folder's NTFS short name (`PACENO~1`) is refused too.
 
+### CR-15: another game folder keeps the previous folder's selection
+
+Pick a folder, open Download/Update, go back and pick another folder: scene 4 still showed the tree
+built for the first one, with its ticks, its "installed" and "downloaded" labels and, if the game
+differed, the other game's packages. Pressing Download then installed the first folder's selection
+into the second and fetched only what the first had not cached.
+
+- **Fix:** changing the folder or the game drops the tree and the picks, and scene 4 fetches again.
+
 ## Leads to check
 
 - [ ] `PACENOTES_TRUSTED_PROXIES=10.0.0.0/24` must match the host's real Podman subnet. If it does
@@ -274,3 +284,4 @@ first. The shared version must pass the same tests.
 | 2026-12-28 | CR-12 | Found by reading the wizard, reproduced and fixed. `Test-WizardDownload.ps1` has a ninth pass for going back |
 | 2026-12-28 | CR-13 | The baseline’s one failing wizard check was the test, not the installer |
 | 2026-12-28 | CR-14 | Refused while the archive is read, so before anything is written |
+| 2026-12-28 | CR-15 | Reproduced with two folders and fixed; covered by the ninth pass of `Test-WizardDownload.ps1` |

@@ -141,11 +141,11 @@ unsafe fn redetect(dialog: HWND, complain_if_none: bool) {
     let Some(state) = crate::wizard::page::state(dialog) else {
         return;
     };
-    state.folder = folder;
-    state.game = match state.game {
+    let game = match state.game {
         Some(previous) if detected.contains(&previous) => Some(previous),
         _ => detected.first().copied(),
     };
+    state.set_game_folder(folder, game);
     state.detected = detected;
     let none_found = state.detected.is_empty();
 
@@ -189,7 +189,8 @@ unsafe fn show_detection(dialog: HWND) {
 unsafe fn on_game_picked(dialog: HWND) {
     let selection = crate::ui::combo_selection(dialog, crate::wizard::control_ids::IDC_S3_GAME);
     if let (Some(index), Some(state)) = (selection, crate::wizard::page::state(dialog)) {
-        state.game = state.detected.get(index).copied();
+        let game = state.detected.get(index).copied();
+        state.set_game_folder(state.folder.clone(), game);
     }
     super::game_folder_routes::show_route_buttons(dialog);
 }

@@ -341,7 +341,9 @@ after the second folder is deleted.
     catalogue clears `catalogue_loaded`, so scene 4's next visit fetches
     and rebuilds the model and the control together. The Configure route
     once left them disagreeing: Download then passed its gate with nothing
-    ticked, and the next visit ignored every tick.
+    ticked, and the next visit ignored every tick. Another folder or game
+    does the same through `WizardState::set_game_folder`, the only way
+    either changes.
   - Scene 5 is entered only through `configuration::has_something_to_pick`
     (on scene 3 for Configure, after 4b for Download): every choice
     category needs a checked package the cache HOLDS (`Cache::holds`).

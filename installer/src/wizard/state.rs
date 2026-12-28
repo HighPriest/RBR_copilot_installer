@@ -139,6 +139,23 @@ impl WizardState {
         self.secret_checked = true;
     }
 
+    /// Another folder or game leaves scene 4's tree and scene 5's picks
+    /// describing the previous one, so both are made again.
+    pub fn set_game_folder(
+        &mut self,
+        folder: String,
+        game: Option<pacenotes_installer::gamedir::Game>,
+    ) {
+        if folder != self.folder || game != self.game {
+            self.tree = pacenotes_installer::tree::Tree::default();
+            self.tree_items = Vec::new();
+            self.catalogue_loaded = false;
+            self.config = pacenotes_installer::choices::Configuration::default();
+        }
+        self.folder = folder;
+        self.game = game;
+    }
+
     /// Scene 3 settles the game before anything needs it; RBR only spares the lookups a `None`.
     pub fn game_id(&self) -> &'static str {
         self.game
